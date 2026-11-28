@@ -167,7 +167,7 @@ globalThis.__createNativeTimeline=async({script,policy})=>{
   // WebGAL when a preceding -notend/-next say overlaps the wait, and that retry can later
   // settle the following dialogue. -nobreak already supplies native blockingNext semantics.
   const arrange=pc.arrangeNewPerform;
-  const trackedPerformCommands=new Set(['say','setTransform','setTempAnimation','setAnimation','setComplexAnimation','changeBg','changeFigure','playVideo','intro','pixiPerform']);
+  const trackedPerformCommands=new Set(['say','setTransform','setTempAnimation','setCamera','setLighting','setAnimation','setComplexAnimation','changeBg','changeFigure','playVideo','intro','pixiPerform']);
   pc.arrangeNewPerform=function(perform,s,...rest){
     const params=Object.fromEntries(s.args.map(a=>[a.key,a.value]));
     const command=s.command===0?'say':s.commandRaw;
@@ -201,6 +201,14 @@ globalThis.__createNativeTimeline=async({script,policy})=>{
       startMs:null,
       stopMs:null
     };
+    if(command==='setLighting'){
+      try{
+        let lighting=JSON.parse(s.content);
+        if(typeof lighting==='string')lighting=JSON.parse(lighting);
+        item.looping=lighting?.enabled!==false&&['loop','pingpong'].includes(lighting?.animation?.mode)
+          &&lighting.animation.frames?.length>=2;
+      }catch{}
+    }
     const start=perform.startFunction,stop=perform.stopFunction;
     perform.startFunction=()=>{if(item.startMs===null)item.startMs=nowMs();return start?.();};
     perform.stopFunction=()=>{if(item.stopMs===null)item.stopMs=nowMs();return stop?.();};

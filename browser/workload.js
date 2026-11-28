@@ -149,9 +149,17 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
    cursor+=text?Math.max(1600,text.length*1000/22+(params.notend?0:900),voiceMs):350;
   }else if(cmd==='playVideo')cursor+=videoDuration;
   else if(cmd==='intro')cursor+=s.content.split('|').length*Number(params.delayTime??1500)+1000;
-  else if(['setTransform','setTempAnimation','setAnimation','setComplexAnimation','changeBg','changeFigure'].includes(cmd)){
+  else if(['setTransform','setTempAnimation','setCamera','setAnimation','setComplexAnimation','changeBg','changeFigure'].includes(cmd)){
    let ms=Number(params.duration??(cmd.startsWith('change')?350:500));
    if(cmd==='setTempAnimation')try{ms=JSON.parse(s.content).reduce((a,f)=>a+Number(f.duration||0),0);}catch{}
+   if(cmd==='setCamera'){
+    ms=0;
+    try{
+     const camera=JSON.parse(s.content),points=Array.isArray(camera.points)?camera.points:[];
+     if(camera.action==='restore')ms=Math.max(0,Math.round(Number(points[0]?.duration)||0));
+     if(camera.action==='move')ms=points.reduce((total,point)=>total+Math.max(0,Math.round(Number(point.duration)||0)),0);
+    }catch{}
+   }
    if(cmd==='setAnimation')ms=namedDuration;
    if(!params.keep)cursor+=Math.max(0,ms);
   }
@@ -174,8 +182,8 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   if(lifetime.endMs>lifetime.startMs)live2dLifetimes.push(lifetime);
  }
  live2dLifetimes.sort((a,b)=>a.startMs-b.startMs||String(a.target).localeCompare(String(b.target)));
- const dynamicCommands=new Set(['say','setTransform','setTempAnimation','setAnimation','setComplexAnimation','changeBg','changeFigure','playVideo','intro','pixiPerform']);
- const dormantHoldCommands=new Set(['setTransform','setTempAnimation','setAnimation']);
+ const dynamicCommands=new Set(['say','setTransform','setTempAnimation','setCamera','setLighting','setAnimation','setComplexAnimation','changeBg','changeFigure','playVideo','intro','pixiPerform']);
+ const dormantHoldCommands=new Set(['setTransform','setTempAnimation','setCamera','setAnimation']);
  const decorativePixiNames=new Set(['rain','snow','heavySnow','cherryBlossoms']),relaxedDecorativePixi=[];
  for(const w of performWindows){
   if(w.role==='vocal'||!dynamicCommands.has(w.command))continue;
@@ -188,6 +196,7 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   }
   let end;
   if(w.command==='pixiPerform'&&w.hold)end=hasStop?stop:fullDurationMs;
+  else if(w.command==='setLighting'&&w.looping)end=hasStop?stop:fullDurationMs;
   else if(w.hold&&dormantHoldCommands.has(w.command)){
    end=start+duration;
    if(hasStop)end=Math.min(end,stop);

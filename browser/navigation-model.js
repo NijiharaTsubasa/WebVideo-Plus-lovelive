@@ -91,6 +91,14 @@
     if(gone){row.kind='figure';row.main=true;row.title='人物离场 · '+figureLabel(args,id);row.parts=[part(row.title)];figures.delete(id);effects.delete(id);}
     else if(!old||old.file!==content){old=null;const priorEffects=effects.get(id)||defaults;const more=moreParts(args,null);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});effects.set(id,{...defaults,...flatten(parse(args.transform))});row.kind='figure';row.main=true;row.figureEntering=true;if(own(args,'transform'))row.embeddedEffects=effectParts(row,args.transform,null,defaults,priorEffects).parts;row.title='人物登场 · '+figureLabel(args,id)+' · '+content;row.parts=[part(row.title)];}
     else {const more=moreParts(args,old.more);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});row.kind='event';row.title='立绘调整';row.parts=more.parts;row.attachRule='figure';if(!row.parts.length)continue;}
+   }else if(command==='setCamera'||command==='setLighting'){
+    const config=parse(content),camera=command==='setCamera';
+    row.kind='event';row.main=true;row.special=true;
+    row.title=camera?'便捷运镜':'灯光 · '+(config?.id||'默认灯组');
+    const items=!config?['参数 JSON 无效，请在图形编辑器检查']:camera
+     ?['范围：'+(config.scope==='stage'?'整个舞台':'对象组合'),'路径：'+(config.points?.length||0)+' 段']
+     :[config.enabled===false?'关闭':'启用','光源：'+(config.lights?.length||0)];
+    row.parts=[part(row.title,items)];
    }else if(command==='playEffect'){
     row.kind='event';row.title='效果声音';row.attachRule='sound';const id=String(args.id??''),old=id?sounds.get(id):null,on=!old?.active;const file=old?.active?old.file:fileName(content);
     if(id){row.parts=[part('效果声音',on?[file,'音量：'+fmt(number(args.volume,100)),'ID：'+idLabel(id),'启用']:[file,'ID：'+idLabel(id),'关闭'])];sounds.set(id,{active:on,file});}else row.parts=[part('效果声音',[fileName(content),'音量：'+fmt(number(args.volume,100))])];
