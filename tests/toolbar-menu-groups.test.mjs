@@ -35,3 +35,36 @@ test('Anogo moves groups while retaining its own module and original import acti
  const anogo=buttons(group(f.tools,'AI功能（实验性）'));assert.deepEqual(anogo.map(text),['导入Anogo故事']);anogo[0].props.onClick();assert.deepEqual(f.opened,['textImport']);
  const off=fixture(['generativeAI']);assert.deepEqual(buttons(group(off.tools,'AI功能（实验性）')).map(text),['小说转剧本骨架']);
 });
+
+test('extended project insertion shows handheld and wind between camera and lighting',()=>{
+ const commands=[['setLighting','灯光',9001],['setCamera','便捷运镜',9002],['setHandheld','晃动镜头',9011],['setWind','风场动效',9012]];
+ let extended=true;const chosen=[];
+ const box={__WEBVIDEO_MODULES__:[],WebVideoCharacterMapEnabled:false,Dialog:'dialog',DialogSurface:'surface',DialogTrigger:'trigger',Button:'button',Dismiss24Regular:'dismiss',commandType:{},
+  sentenceEditorConfig:commands.map(([command,title,type])=>({type,title:()=>title,descText:()=>'',initialText:()=>`${command}:{};`})),
+  reactExports:{Fragment:'Fragment',createElement:(type,props,...children)=>({type,props,children}),useState:value=>[value,()=>{}],useEffect(){},useSyncExternalStore:(_,getSnapshot)=>getSnapshot()},
+  window:{WebGALProjectEngine:{subscribe(){},getSnapshot:()=>extended}}};
+ vm.createContext(box);vm.runInContext(read('browser/game-tools.js'),box);
+ const menu=()=>box.WebVideoAddSentenceDialog({open:true,onChoose:value=>chosen.push(value),onOpenChange(){}});
+ const choices=()=>buttons(menu()).filter(n=>n.props?.className==='wvp-add-command'&&n.props.key);
+ assert.deepEqual(choices().map(text),['便捷运镜','晃动镜头','风场动效','灯光']);
+ choices()[1].props.onClick();assert.deepEqual(chosen,['setHandheld:{};']);
+ extended=false;
+ assert.deepEqual(choices(),[]);
+});
+
+test('navigator represents camera shake and walk-only adjustments without dropping the figure',()=>{
+ const box=vm.createContext({});
+ for(const name of ['navigation-metadata','navigation-model','timeline-core'])vm.runInContext(read('browser/'+name+'.js'),box);
+ const script=['changeFigure:hero.png -id=hero;',
+  'setHandheld:{"enabled":false};',
+  'changeFigure: -id=hero -walk=off -next;',
+  'hero:still on stage -figureId=hero;'].join('\n');
+ const parsed={sentenceList:[['changeFigure','hero.png',{id:'hero'}],['setHandheld','{"enabled":false}',{}],
+  ['changeFigure','',{id:'hero',walk:'off',next:true}],['say','still on stage',{speaker:'hero',figureId:'hero'}]]
+  .map(([commandRaw,content,args],line)=>({commandRaw,content,args:Object.entries(args).map(([key,value])=>({key,value})),startLine:line,endLine:line}))};
+ const {rows}=box.WebVideoTimelineCore.derive('games/demo/game/scene/start.txt',script,parsed,{});
+ assert.deepEqual(Array.from(rows,row=>row.kind),['figure','event','event','dialogue']);
+ assert.equal(rows[1].title,'晃动镜头');assert.equal(rows[1].parts[0].items[0],'关闭');
+ assert.equal(rows[2].title,'走路起伏 · hero');assert.equal(rows[2].parts[0].items[0],'停止');
+ assert.equal(rows[2].parentId,rows[3].id);assert.equal(rows[3].speakerSourceType,'id');
+});

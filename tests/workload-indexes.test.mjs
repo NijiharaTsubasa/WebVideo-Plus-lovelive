@@ -84,3 +84,82 @@ test('a looping light supplies replay history until it is replaced',()=>{
  assert.equal(window.endMs,1800);
  assert.equal(window.noCut,false);
 });
+
+test('handheld snippets keep measured phase and preserve native args across JSON forms',()=>{
+ const config={enabled:false,fade:820,note:'brace } and quote " ;',__at:1};
+ const multiline=JSON.stringify(config,null,2);
+ const quoted=JSON.stringify(JSON.stringify({strength:38,period:5.5}));
+ const plan=context.__buildNativeWorkload({
+  script:`  setHandheld : ${multiline} -next; inline comment\nsetHandheld:${quoted};\nsetHandheld:{};`,
+  parsed:{sentenceList:[
+   {command:9011,commandRaw:'setHandheld',content:multiline,startLine:0,endLine:5,args:[{key:'next',value:true}]},
+   {command:9011,commandRaw:'setHandheld',content:quoted,startLine:6,endLine:6,args:[]},
+   {command:9011,commandRaw:'setHandheld',content:'{}',startLine:7,endLine:7,args:[]},
+  ]},root:'C:/fixture',animations:{},media:{},fps:60,timing:{lineTimes:[125.6,658.5,1024],durationSeconds:2},
+ });
+ assert.deepEqual(Array.from(plan.events,event=>[event.atMs,event.script,event.loads]),[
+  [126,`  setHandheld : ${JSON.stringify({...config,__at:126})} -next; inline comment`,false],
+  [659,'setHandheld:{"strength":38,"period":5.5,"__at":659};',false],
+  [1024,'setHandheld:{"__at":1024};',false],
+ ]);
+});
+
+test('walk-only updates retain figure identity, phase, and duration until the normal clear',()=>{
+ const script=[
+  'changeFigure:hero.json -id=hero -walk=6,2.4,1,-2; initial walk',
+  'changeFigure: -id=hero -walk =12,1.5 -walkAt=1; update walk',
+  'changeFigure: -id=hero -walk=off; stop walking',
+  'changeFigure:none -id=hero -clear -walk=off;',
+ ].join('\n');
+ const parsed={sentenceList:[
+  {content:'hero.json',args:{id:'hero',walk:'6,2.4,1,-2'}},
+  {content:'',args:{id:'hero',walk:'12,1.5',walkAt:1}},
+  {content:'',args:{id:'hero',walk:'off'}},
+  {content:'',args:{id:'hero',clear:true,walk:'off'}},
+ ].map(({content,args})=>({command:2,commandRaw:'changeFigure',content,args:Object.entries(args).map(([key,value])=>({key,value}))}))};
+ const input={script,parsed,root:'C:/fixture',animations:{},media:{},fps:60};
+ const walkingRuntime=vm.createContext({BeifengSceneMotionPreview:{}});
+ vm.runInContext(fs.readFileSync(new URL('../browser/workload.js',import.meta.url),'utf8'),walkingRuntime);
+ const plan=walkingRuntime.__buildNativeWorkload({...input,timing:{lineTimes:[50,125.6,600,950],durationSeconds:2}});
+ assert.deepEqual(Array.from(plan.events,event=>[event.atMs,event.script,event.loads]),[
+  [50,'changeFigure:hero.json -walkAt=50 -id=hero -walk=6,2.4,1,-2; initial walk',true],
+  [126,'changeFigure: -walkAt=126 -id=hero -walk =12,1.5 -walkAt=1; update walk',false],
+  [600,'changeFigure: -walkAt=600 -id=hero -walk=off; stop walking',false],
+  [950,'changeFigure:none -walkAt=950 -id=hero -clear -walk=off;',true],
+ ]);
+ assert.deepEqual(Array.from(plan.live2dLifetimes,life=>[life.target,life.startMs,life.endMs]),[['hero',50,950]]);
+ assert.deepEqual(Array.from(plan.replayWindows.filter(window=>window.command==='changeFigure-exit'),window=>window.triggerMs),[950]);
+ assert.deepEqual(Array.from(walkingRuntime.__buildNativeWorkload(input).events,event=>event.atMs),[0,350,350,350]);
+ const legacy=context.__buildNativeWorkload(input);
+ assert.equal(legacy.events[1].script,script.split('\n')[1]);
+ assert.equal(legacy.events[1].loads,true);
+});
+
+test('wind and palette retain authored start times without replacing the active figure',()=>{
+ const script=[
+  'changeFigure:hero.json -id=hero;',
+  'setWind:{"strength":80,"fade":600} -next;',
+  'changeFigure: -id=hero -hairColor=#26d1aa -colorDuration=750;',
+  'changeFigure: -id=hero -irisColor=#a725d6;',
+  'changeFigure:none -id=hero -hairColor=off;',
+ ].join('\n');
+ const statements=[
+  ['changeFigure','hero.json',{id:'hero'}],
+  ['setWind','{"strength":80,"fade":600}',{next:true}],
+  ['changeFigure','',{id:'hero',hairColor:'#26d1aa',colorDuration:750}],
+  ['changeFigure','',{id:'hero',irisColor:'#a725d6'}],
+  ['changeFigure','none',{id:'hero',hairColor:'off'}],
+ ];
+ const parsed={sentenceList:statements.map(([commandRaw,content,args],line)=>({
+  command:commandRaw==='setWind'?9012:2,commandRaw,content,startLine:line,endLine:line,
+  args:Object.entries(args).map(([key,value])=>({key,value})),
+ }))};
+ const runtime=vm.createContext({BeifengSceneMotionPreview:{}});
+ vm.runInContext(fs.readFileSync(new URL('../browser/workload.js',import.meta.url),'utf8'),runtime);
+ const plan=runtime.__buildNativeWorkload({script,parsed,root:'C:/fixture',animations:{},media:{},fps:30,
+  timing:{lineTimes:[0,300,440,680,1800],durationSeconds:2}});
+ assert.deepEqual(Array.from(plan.events,event=>event.loads),[true,false,false,false,true]);
+ assert.equal(plan.events[1].script,'setWind:{"strength":80,"fade":600,"__at":300} -next;');
+ assert.match(plan.events[2].script,/ -colorAt=440 /);
+ assert.deepEqual(Array.from(plan.live2dLifetimes,life=>[life.startMs,life.endMs]),[[0,1800]]);
+});

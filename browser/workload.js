@@ -1,6 +1,7 @@
 // Data-only scheduling. Files, processes and browser lifecycle are owned by C#.
 globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,project,sceneName,fps,allowDecorativePixiCuts=false,strictSegmentCuts=false})=>{
  const events=[],audio=[],videoCues=[],muteWindows=[],singleLineHints=[],softCutWindows=[],live2dLifetimes=[],exitReplay=[],counts={},visualSources=new Map(),figureIdentities=new Map(),activeLiveLifetimes=new Map(),transitionStates=new Map(),extraAnimations=new Map(),sourceLines=script.split(/\r?\n/);let cursor=0;
+ const supportsFigureVisuals=!!globalThis.BeifengSceneMotionPreview;
  const clean=(kind,name)=>String(name||'').replace(new RegExp('^\\.?/?game/'+kind+'/'),'');
  // Match URL basic-parser preprocessing before decoding; preserve encoded/Unicode spaces.
  const physical=name=>decodeURIComponent(String(name||'').replace(/[\u0000-\u0020]+$/,'').replace(/[\t\n\r]/g,'').split(/[?#]/)[0]).replaceAll('\\','/');
@@ -21,6 +22,21 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   return {start:Math.max(0,start),end:Math.max(Math.max(0,start),Math.min(sourceLines.length-1,end))};
  };
  const statementSource=(s,index)=>{const r=statementRange(s,index);return sourceLines.slice(r.start,r.end+1).join('\n');};
+ const stampStageEffect=(raw,content,atMs)=>{
+  const head=/^\s*(?:setHandheld|setWind)\s*:\s*(?=[{"])/.exec(raw)?.[0];
+  if(!head)return raw;
+  let config;
+  try{config=JSON.parse(content);if(typeof config==='string')config=JSON.parse(config);}catch{return raw;}
+  if(!config||typeof config!=='object'||Array.isArray(config))return raw;
+  // The native parser accepts both objects and quoted JSON, with optional args and a comment.
+  const body=raw.slice(head.length),quoted=body[0]==='"';let depth=0;
+  for(const token of body.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}]/g)){
+   if(token[0]==='{')depth++;
+   if(token[0]==='}')depth--;
+   if(quoted||depth===0)return head+JSON.stringify({...config,__at:atMs})+body.slice(token.index+token[0].length);
+  }
+  return raw;
+ };
  const singleLineHintDuration=(cmd,params,content,raw='')=>{if(cmd!=='choose'||Number(params.defaultChoose)!==1||params.next===true)return 0;const options=String(content||'').split(/(?<!\\)\|/);if(options.length!==1)return 0;const nodes=options[0].split(/(?<!\\):/);if(nodes.length!==2||!/^__wvp_hint_[A-Za-z0-9_]+$/.test(nodes[1].trim()))return 0;const fromArgs=Number(params.wvpHint),match=String(raw||'').match(/(?:^|\s)-wvpHint=([0-9]+(?:\.[0-9]+)?)(?=\s|;|$)/),fromSource=match?Number(match[1]):NaN,ms=Number.isFinite(fromArgs)?fromArgs:fromSource;return Number.isFinite(ms)&&ms>=100&&ms<=60000?ms:1800;};
  const sourceEvents=Array.isArray(timing?.sourceEvents)?timing.sourceEvents:[],performWindows=Array.isArray(timing?.performWindows)?timing.performWindows:[],stageExitWindows=Array.isArray(timing?.stageExitWindows)?timing.stageExitWindows:[];
  const sourceEventByIndex=new Map();for(const e of sourceEvents)if(Number.isInteger(e.index)&&!sourceEventByIndex.has(e.index))sourceEventByIndex.set(e.index,e);
@@ -62,7 +78,15 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   }
   if(cmd==='wait'){if(!params.next)cursor+=Math.max(0,Number(s.content)||0);continue;}
   let videoDuration=0;
-  if(cmd==='changeBg'||cmd==='changeFigure'){
+  const hasWalk=supportsFigureVisuals&&cmd==='changeFigure'&&params.walk!=null;
+  const hasColor=supportsFigureVisuals&&cmd==='changeFigure'&&(params.hairColor!=null||params.irisColor!=null);
+  const clear=params.clear===true||(typeof params.clear==='number'&&params.clear!==0)||(typeof params.clear==='string'&&params.clear.trim().toLowerCase()==='true');
+  const visualOnly=(hasWalk||hasColor)&&!s.content&&!clear;
+  // Both live snippets and the restoration prefix run on the absolute simulation clock.
+  if(hasWalk)snippet=snippet.replace(/(?= -)/,' -walkAt='+Math.round(cursor));
+  if(hasColor)snippet=snippet.replace(/(?= -)/,' -colorAt='+Math.round(cursor));
+  if(cmd==='setHandheld'||cmd==='setWind')snippet=stampStageEffect(snippet,s.content,Math.round(cursor));
+  if(cmd==='changeBg'||(cmd==='changeFigure'&&!visualOnly)){
    const position=['left','right','left13','right13','left14','right14'].find(k=>params[k])||'center',target=cmd==='changeBg'?'bg-main':params.id||'fig-'+position,key=cmd+':'+target;
    const visualName=cmd==='changeFigure'&&params.clear===true?'':name;
    const oldIdentity=cmd==='changeFigure'?figureIdentities.get(target):null;
@@ -134,7 +158,7 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
    plannedDurationMs:Number.isFinite(Number(plannedPerform?.durationMs))?Number(plannedPerform.durationMs):null,
    voiceControlled:cmd==='say'&&!!params.vocal,
    mouthTarget:cmd==='say'?speakerTarget(params):null,
-   loads:['changeBg','changeFigure','playVideo'].includes(cmd)
+   loads:!visualOnly&&['changeBg','changeFigure','playVideo'].includes(cmd)
   });
   if(cmd==='playVideo')events.push({atMs:Math.round(cursor+videoDuration),line:range.start+1,sourceIndex:i,command:'__finishVideo',script:'',loads:false});
   if(hintMs){
@@ -143,7 +167,7 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
    events.push({atMs:Math.round(end),line:range.start+1,sourceIndex:i,command:'__singleLineEnd',script:'',loads:false});
    cursor=end;continue;
   }
-  if(params.next)continue;
+  if(params.next||visualOnly)continue;
   if(cmd==='say'){
    const text=s.content.replace(/\{[^}]*\}/g,'').trim();
    cursor+=text?Math.max(1600,text.length*1000/22+(params.notend?0:900),voiceMs):350;
