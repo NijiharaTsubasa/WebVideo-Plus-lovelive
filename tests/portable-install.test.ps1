@@ -143,6 +143,9 @@ function Assert-RejectModeChange([string]$Terre, [string]$State, [string]$NewMod
 
 $original = Join-Path $run 'Portable original'
 New-TerreFixture $original
+$configProject = Join-Path $original 'data/games/Config LoveLive fixture'
+Put (Join-Path $configProject 'webgal-engine.json') '{"id":"webgal-lovelive.lovelive"}'
+Put (Join-Path $configProject 'game/scene/start.txt') 'Config fixture;'
 $originalTools = Join-Path $original 'video-export-data/tools/fixture/bin'
 Put (Join-Path $originalTools 'preserved.txt') 'tool directory sentinel'
 if ($ExportSmoke) {
@@ -192,6 +195,14 @@ try {
  $health = Invoke-RestMethod -Uri ($discovery.baseUrl + '/health') -TimeoutSec 5
  Assert-True ($health.app -eq 'webgal-video-exporter') 'Relocated Video+ service health check failed.'
  $auth = @{ Authorization = 'Bearer ' + $discovery.token }
+ # The Terre 4.6.4 panel sends project/scene as a JSON POST. Unlike a
+ # generic GET, it must select the project's LoveLive engine options.
+ $plainConfig = Invoke-RestMethod -Method Get -Uri ($discovery.baseUrl + '/api/config') -Headers $auth -TimeoutSec 45
+ Assert-True ($null -ne $plainConfig.settings -and $plainConfig.engineOptions[0].label -ne 'WebGAL LoveLive') 'Generic export settings GET failed.'
+ $configBody = @{ project = 'Config LoveLive fixture'; scene = 'start.txt' } | ConvertTo-Json -Compress
+ $projectConfig = Invoke-RestMethod -Method Post -Uri ($discovery.baseUrl + '/api/config') -Headers $auth -ContentType 'application/json' -Body $configBody -TimeoutSec 45
+ Assert-True ($null -ne $projectConfig.settings -and $projectConfig.engineOptions.Count -eq 1 -and $projectConfig.engineOptions[0].label -eq 'WebGAL LoveLive') 'Project-scoped export settings POST did not load the LoveLive options.'
+ Write-Output 'PASS: export settings support generic GET and project-scoped LoveLive POST.'
  $shared = Invoke-RestMethod -Uri ($discovery.baseUrl + '/api/shared/libraries') -Headers $auth -TimeoutSec 5
  $prefix = 'http://127.0.0.1:' + $resourcePort + '/webvideo-shared/22222222222222222222222222222222/'
  Assert-True ($shared.resourcePrefix -eq $prefix -and !$shared.resourceError -and $shared.libraries[0].root -eq (Join-Path $moved 'shared-sample')) 'Moved shared registry did not preserve its address and local root.'
