@@ -1,6 +1,6 @@
 # WebVideo+
 
-源码候选 1.1.19，内部标识 0.8.19，安装器 Win32 版本 1.1.19.0，导出内核 0.6.71。 见[发行说明](docs/releases/RELEASE_NOTES_1.1.19.md)。
+当前版本 1.1.20，内部标识 0.8.20，安装器 Win32 版本 1.1.20.0，导出内核 0.6.72。 见[发行说明](docs/releases/RELEASE_NOTES_1.1.20.md)。
 
 当前正式发行 1.1.18：[v1.1.18](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.18)。
 
