@@ -1,8 +1,8 @@
 # WebVideo+
 
-源码候选 1.1.19，内部标识 0.8.19，安装器 Win32 版本 1.1.19.0，导出内核 0.6.71。 见[发行说明](docs/releases/RELEASE_NOTES_1.1.19.md)。
+当前版本 1.1.21，内部标识 0.8.23，安装器 Win32 版本 1.1.21.0，导出内核 0.6.73。 见[发行说明](docs/releases/RELEASE_NOTES_1.1.21.md)。
 
-当前正式发行 1.1.18：[v1.1.18](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.18)。
+当前正式发行 1.1.21：[v1.1.21](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.21)。
 
 面向 **WebGAL Terre 与 WebGAL Craft** 的视觉小说视频制作辅助工具：批量编辑、剧情导航、音乐配置、备份与检查、Anogo 故事导入，以及本机视频导出。Terre 与 Craft 使用各自的安装器，请先按宿主和引擎版本选择下载。
 
@@ -10,15 +10,15 @@
 
 ## 下载与版本选择
 
-本发行线 **1.1.18**（安装器 1.1.18.0，导出内核 0.6.70，内部标识 0.8.18）修复 MyGO 表情插件自定义参数导致引擎无法识别的问题，保留兼容的动作淡入淡出等设置。见[发行说明](docs/releases/RELEASE_NOTES_1.1.18.md)。
+本发行线 **1.1.21** 修复导出面板读取现有设置时的 404。见[发行说明](docs/releases/RELEASE_NOTES_1.1.21.md)。
 
 按宿主和引擎选择已发布版本：
 
 | 使用环境 | 发布版本（导出内核） | Windows 安装器 | 发行说明与校验 |
 | --- | --- | --- | --- |
-| Terre / WebGAL **4.6.4**、**MyGO 3.2.1**，或本线支持的 **LoveLive** | **1.1.18**（0.6.70，4.6.4 稳定维护通道） | [WebVideo+-Setup-1.1.18.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.18) | [v1.1.18](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.18) |
-| Terre / WebGAL **4.6.6** | **1.3.11**（0.6.67） | [WebVideo+-Setup-1.3.11.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.3.11) | [v1.3.11](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.3.11) |
-| 官方 Windows x64 **Craft 1.0.0** | **Craft 1.2.3c**（安装器 1.2.3.0c，内核 0.6.67） | [WebVideoCraft-Setup-1.2.3.0c.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/craft-v1.2.3.0c) | [craft-v1.2.3.0c](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/craft-v1.2.3.0c) |
+| Terre / WebGAL **4.6.7**（官方 Windows ZIP / Steam） | **1.4.1**（0.6.72） | [WebVideo+-Setup-1.4.1.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.4.1/WebVideo%2B-Setup-1.4.1.exe) | [v1.4.1](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.4.1) |
+| Terre / WebGAL **4.6.4**、**MyGO 3.2.1** 或 **LoveLive（LL）** | **1.1.21**（0.6.73，4.6.4 稳定维护通道） | [WebVideo+-Setup-1.1.21.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.1.21/WebVideo%2B-Setup-1.1.21.exe) | [v1.1.21](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.21) |
+| 官方 Windows x64 **Craft 1.0.0** | **Craft 1.2.6c**（安装器 1.2.6.0c，内核 0.6.72） | [WebVideoCraft-Setup-1.2.6.0c.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/craft-v1.2.6.0c/WebVideoCraft-Setup-1.2.6.0c.exe) | [craft-v1.2.6.0c](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/craft-v1.2.6.0c) |
 
 请按上表的产品和引擎发行页下载，不把 GitHub 全局 Latest 当作所有产品的下载入口；Craft 使用独立 stable 通道。安装器字节数与 SHA-256（digest）见 GitHub 发行资产，兼容范围与完整说明入口见对应发布页。可用 PowerShell 的 `Get-FileHash -Algorithm SHA256 -LiteralPath <安装器路径>` 核对下载文件。
 
@@ -122,6 +122,7 @@ Terre 的工作缓存默认位于成片目录下的 `.webvideo-cache`；Craft �
 ## 贡献者
 
 <a href="https://github.com/NijiharaTsubasa"><img src="https://avatars.githubusercontent.com/u/7794838?v=4" width="64" height="64" alt="NijiharaTsubasa"></a>
+<a href="https://github.com/Moscenk"><img src="https://avatars.githubusercontent.com/u/155226506?v=4" width="64" height="64" alt="Moscenk"></a>
 
 ## 许可证与致谢
 
