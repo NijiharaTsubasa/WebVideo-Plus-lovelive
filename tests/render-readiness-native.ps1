@@ -84,9 +84,18 @@ if($VerifyLayers){
  foreach($kind in @('full','dialog')){
   $job=Get-Content -LiteralPath (Join-Path $run 'full-work/request.json') -Raw|ConvertFrom-Json -AsHashtable
   $job['jobDir']=Join-Path $run ("gpu-"+$kind+'-work');$job['output']=Join-Path $run $(if($kind -eq 'dialog'){'dialog.mov'}else{'gpu-full.mp4'})
+  # Successful jobs clean their queue-time snapshots; each repeat needs its own fixture copy.
+  New-Item -ItemType Directory -Path $job.jobDir -Force | Out-Null
+  $job['sourceSnapshot']=Join-Path $job.jobDir 'source-at-queue.txt'
+  $job['sceneSnapshotRoot']=Join-Path $job.jobDir 'scene-at-queue'
+  $sceneRoot=Join-Path $project 'game/scene'
+  Copy-Item -LiteralPath (Join-Path $sceneRoot $job.scene) -Destination $job.sourceSnapshot
+  Copy-Item -LiteralPath $sceneRoot -Destination $job.sceneSnapshotRoot -Recurse
   $job['exportKind']=$kind
   $job['expectedRuntimeVersion']='4.7.0';$job['expectedWebgalVersion']='4.7.0';$job['requireRuntimeParity']=$true
-  $job['gpuRawExport']=$true;$job['gpuRawMode']='recommended';$job['gpuRawCodec']='x264';$job['gpuRawDom']=$true
+  $job['transparentVideo']=$kind -eq 'dialog';$job['transparentFormat']='mov'
+  $job['gpuRawExport']=$kind -eq 'full';$job['gpuRawMode']='recommended'
+  $job['gpuRawCodec']=if($kind -eq 'full'){'x264'}else{''};$job['gpuRawDom']=$kind -eq 'full'
   $job['settings']['gpuRawMode']='recommended'
   $jobFile=Join-Path $run ("job-"+$kind+'.json'); [IO.File]::WriteAllText($jobFile,($job|ConvertTo-Json -Depth 60),$utf8)
   $p=Start-Process -FilePath $exe -ArgumentList @('job','--request',('"'+$jobFile+'"')) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $run ("gpu-"+$kind+'.log')) -RedirectStandardError (Join-Path $run ("gpu-"+$kind+'-error.log'))
