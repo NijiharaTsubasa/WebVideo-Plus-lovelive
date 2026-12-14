@@ -7,6 +7,13 @@
     "sha256": "f7dbb153c0372044055ad167eeddc7202c5978bf661983328490ecd8d0a391ae",
     "source": "https://github.com/OpenWebGAL/WebGAL/tree/4.6.4"
   },
+  "terre470Test": {
+    "version": "4.7.0",
+    "file": "WebGAL_Terre_Windows_4.7.0.zip",
+    "url": "https://github.com/OpenWebGAL/WebGAL_Terre/releases/download/4.7.0/WebGAL_Terre_Windows_4.7.0.zip",
+    "sha256": "f3f9b624096b5d6e87ee72b45f3386cbffc755fa33637010a6e452034e4533e6",
+    "source": "https://github.com/OpenWebGAL/WebGAL_Terre/tree/4.7.0"
+  },
   "webview2Sdk": {
     "version": "1.0.4191.47",
     "file": "microsoft.web.webview2.1.0.4191.47.nupkg",

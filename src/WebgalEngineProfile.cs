@@ -9,18 +9,25 @@ namespace NativeVideo {
   public const string Raw465="356f7184c80af8da4dd782e25c5b3fb89f55f1e8b9e9e18be6f50035763dc6b6";
   public const string Raw466="d2b34606a380b9575ce1e50ed2251cb5e38b3d6f9b00200b2b0f252a13d209c0";
   public const string Raw467="53aa6a9420802cd7f21b41e19f433b7d49e7faf7e7380af87cd1214792994323";
+  public const string Raw470="9043f6a28ff83e2f8487aae08dd83a8d96946cb05de3c4b4c0324d104d6e7ab1";
   public readonly string Version,Core,Observe,Next,AutoCallback,Exports;
   WebgalEngineProfile(string version,string core,string observe,string next,string auto,string exports){Version=version;Core=core;Observe=observe;Next=next;AutoCallback=auto;Exports=exports;}
   static readonly WebgalEngineProfile V464=new WebgalEngineProfile("4.6.4","I","bP","dp","JAe","nativeAuto:G$,nativeStopAuto:D_,nativeNext:dp,compileText:Os,textDelay:_P,textAnimation:xP");
   static readonly WebgalEngineProfile V465=new WebgalEngineProfile("4.6.5","R","tO","Lp","kPe","nativeAuto:k5,nativeStopAuto:p0,nativeNext:Lp,compileText:Na,textDelay:KC,textAnimation:JC");
   static readonly WebgalEngineProfile V466=new WebgalEngineProfile("4.6.6","R","cO","Np","eTe","nativeAuto:r8,nativeStopAuto:g0,nativeNext:Np,compileText:Na,textDelay:oO,textAnimation:aO");
   static readonly WebgalEngineProfile V467=new WebgalEngineProfile("4.6.7","R","mO","Wp","ITe","nativeAuto:b8,nativeStopAuto:C0,nativeNext:Wp,compileText:Ba,textDelay:hO,textAnimation:dO");
-  public static WebgalEngineProfile FromHash(string hash){return hash==Raw464||hash==Prepared464?V464:hash==Raw465?V465:hash==Raw466?V466:hash==Raw467?V467:null;}
-  public static WebgalEngineProfile ForVersion(string version){return version=="4.6.4"?V464:version=="4.6.5"?V465:version=="4.6.6"?V466:version=="4.6.7"?V467:null;}
+  static readonly WebgalEngineProfile V470=new WebgalEngineProfile("4.7.0","H","sk","Ev","Kue","nativeAuto:kG,nativeStopAuto:kx,nativeNext:Ev,compileText:ZO,textDelay:BG,textAnimation:jG,richTextNodes:(segments,lines)=>gve(pc(),segments,lines).lines.flat().map(token=>token.text+(token.ruby??''))");
+  public static WebgalEngineProfile FromHash(string hash){return hash==Raw464||hash==Prepared464?V464:hash==Raw465?V465:hash==Raw466?V466:hash==Raw467?V467:hash==Raw470?V470:null;}
+  public static WebgalEngineProfile ForVersion(string version){return version=="4.6.4"?V464:version=="4.6.5"?V465:version=="4.6.6"?V466:version=="4.6.7"?V467:version=="4.7.0"?V470:null;}
   static string ReplaceOnce(string text,string from,string to){int at=text.IndexOf(from,StringComparison.Ordinal);if(at<0||text.IndexOf(from,at+from.Length,StringComparison.Ordinal)>=0)throw new IOException("WebGAL profile patch anchor mismatch");return text.Substring(0,at)+to+text.Substring(at+from.Length);}
   public string Instrument(string text){
    string hash=Files.HashText(text);var identity=FromHash(hash);
    if(identity==null||identity.Version!=Version)throw new IOException("WebGAL bundle bytes do not match selected exact engine profile");
+   if(Version=="4.7.0"){
+    text=ReplaceOnce(text,"Me={\"preview.command.sync-scene\"","Me=globalThis.__probeCommands={\"preview.command.sync-scene\"");
+    text=ReplaceOnce(text,"Kde(e,r.pixiContainer,o,t),e.assets.release(r.uuid)","Kde(e,r.pixiContainer,o,t),r.__webvideoCharacterApplied=i,e.assets.release(r.uuid)");
+    return text+"\n;globalThis.__wgProbe={core:H,store:vt,parseScene:Za,stageManager:Re,live2dCore:Rd};\n";
+   }
    if(Version=="4.6.7"){
     text=ReplaceOnce(text,"Ye={\"preview.command.sync-scene\"","Ye=globalThis.__probeCommands={\"preview.command.sync-scene\"");
     text=ReplaceOnce(text,"ZRe(e,t.pixiContainer,o,r),e.assets.release(t.uuid)","ZRe(e,t.pixiContainer,o,r),t.__webvideoCharacterApplied=i,e.assets.release(t.uuid)");

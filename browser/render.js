@@ -82,13 +82,27 @@ globalThis.__exportInstallTextSettleGuard=textSettleEvent=>{
 globalThis.__exportDialogueMutationSerial=0;
 globalThis.__exportDialogueObserver=null;
 globalThis.__exportDialogueWaitDiagnostics=[];
+// 4.7 built-in screen packages use the UI SDK's per-screen root. Keep the
+// legacy and film path on their original DOM and capture root.
+globalThis.__exportIsWebgal470=()=>globalThis.__wgProbe?.adapter?.version==='4.7.0';
+globalThis.__exportModernTextbox='[data-webgal-screen="textbox"]';
+globalThis.__exportDialogueBox=()=>(__exportIsWebgal470()?document.querySelector(__exportModernTextbox+' .TextBox_text'):null)||document.getElementById('textBoxMain');
+globalThis.__exportTextboxCaptureRoot=()=>(__exportIsWebgal470()?document.querySelector(__exportModernTextbox):null)||document.getElementById('textBoxMain')?.parentElement||null;
+globalThis.__exportUsesModernDialogueBox=box=>__exportIsWebgal470()&&box?.classList?.contains('TextBox_text')===true;
+globalThis.__exportDialogueSpans=box=>box?.querySelectorAll(__exportUsesModernDialogueBox(box)?':scope > div > span':'span[id]')||[];
+globalThis.__exportAnimatedTextNodes=()=>{
+  const root=__exportIsWebgal470()?document.querySelector(__exportModernTextbox):null;
+  return root?root.querySelectorAll('.TextBox_textElement_start'):document.querySelectorAll('.Textelement_start');
+};
+
 globalThis.__exportEnsureDialogueObserver=()=>{
   if(globalThis.__exportDialogueObserver)return;
+  const selector=__exportIsWebgal470()?'#textBoxMain,'+__exportModernTextbox:'#textBoxMain';
   const observer=new MutationObserver(records=>{
     for(const record of records){
       const target=record.target instanceof Element?record.target:record.target?.parentElement;
       const nodes=[...(record.addedNodes||[]),...(record.removedNodes||[])];
-      const touchesBox=!!target?.closest?.('#textBoxMain')||nodes.some(node=>node instanceof Element&&(node.id==='textBoxMain'||node.querySelector?.('#textBoxMain')));
+      const touchesBox=!!target?.closest?.(selector)||nodes.some(node=>node instanceof Element&&(node.matches(selector)||node.querySelector?.(selector)));
       if(touchesBox){
         globalThis.__exportDialogueMutationSerial++;
         break;
@@ -110,8 +124,9 @@ globalThis.__exportDialogueNodes=(text,stage={})=>{
   const user=__wgProbe.store.getState().userData||{},size=Number(stage.showTextSize??-1)===-1?Number(user.optionData?.textSize??0):Number(stage.showTextSize),configured=Number(user.globalGameVar?.Max_line),lines=Number.isNaN(configured)?(size===0?3:2):configured;
   try{
     const compile=value=>__wgProbe.compileText(value,lines,true),version=__wgProbe.adapter?.version;
-    if(version!=='4.6.5'&&version!=='4.6.6'&&version!=='4.6.7')return __wgProbe.compileText(text,lines).flat().map(item=>__exportDialogueNodeText(item.reactNode??item));
+    if(version!=='4.6.5'&&version!=='4.6.6'&&version!=='4.6.7'&&version!=='4.7.0')return __wgProbe.compileText(text,lines).flat().map(item=>__exportDialogueNodeText(item.reactNode??item));
     const previous=String(stage.currentConcatDialogPrev??''),segments=stage.currentDialogSegments?.join('')===text?stage.currentDialogSegments:previous&&text.startsWith(previous)?[previous,text.slice(previous.length)]:[text];
+    if(version==='4.7.0')return __wgProbe.richTextNodes(segments,lines);
     let rows=[];for(const segment of segments){const next=compile(segment);if(!rows.length){rows=next;continue;}const [first,...rest]=next;rows=[...rows.slice(0,-1),[...rows.at(-1),...first.slice(1)],...rest];}
     return rows.slice(0,lines).flat().map(item=>__exportDialogueNodeText(item.reactNode??item));
   }catch(error){throw new Error('无法确认原生对白节点：'+String(error));}
@@ -130,7 +145,7 @@ globalThis.__exportBeginDialogueTransition=()=>{
     serial:globalThis.__exportDialogueMutationSerial,
     previousFilm:!!__wgProbe.stageManager.getViewStageState?.()?.enableFilm,
     previousKey:String(__wgProbe.stageManager.getViewStageState?.()?.currentDialogKey??''),
-    previousNodes:new Set(document.getElementById('textBoxMain')?.querySelectorAll('span[id]')||[]),
+    previousNodes:new Set(__exportDialogueSpans(__exportDialogueBox())),
     targetKey:null,
     targetText:'',
     targetCount:0
@@ -150,16 +165,17 @@ globalThis.__exportDialogueDomReady=(allowStable=false)=>{
   const matches=value=>String(value?.currentDialogKey??'')===pending.targetKey&&String(value?.showText??'')===pending.targetText;
   if(!matches(stage)||!matches(view))return false;
   if(!globalThis.__exportDialogueDomRequired)return true;
-  const box=document.getElementById('textBoxMain');
+  const box=__exportDialogueBox();
   // A hide/empty transition must finish removing the previous line too.
   if(!__exportDialogueVisible(view))return !box;
-  if(!pending.targetText)return !box||box.querySelectorAll('span[id]').length===0;
+  if(!pending.targetText)return !box||__exportDialogueSpans(box).length===0;
   if(!box)return false;
-  const spans=[...box.querySelectorAll('span[id]')];
+  const spans=[...__exportDialogueSpans(box)];
   if(spans.length!==pending.targetCount)return false;
   // Native spans contain decorative duplicate glyphs. Read only their first
   // compiler node, including ruby text, rather than the whole textbox textContent.
-  const content=spans.map(node=>String(view.enableFilm?node.textContent??'':node.firstElementChild?.firstChild?.textContent??''));
+  const modern=__exportUsesModernDialogueBox(box);
+  const content=spans.map(node=>String(view.enableFilm||modern?node.textContent??'':node.firstElementChild?.firstChild?.textContent??''));
   if(content.some((text,index)=>text!==pending.targetNodes[index]))return false;
   // Concat can legitimately retain the visible prefix (including a full line
   // budget). It retains its native key; a new key must render a new generation.
@@ -167,8 +183,8 @@ globalThis.__exportDialogueDomReady=(allowStable=false)=>{
   return spans.every(node=>!pending.previousNodes.has(node));
 };
 globalThis.__exportDialogueDomSnapshot=()=>{
-  const pending=globalThis.__exportDialoguePending,stage=__wgProbe.stageManager.getCalculationStageState?.(),box=document.getElementById('textBoxMain');
-  const stageKey=String(stage?.currentDialogKey??''),stageText=String(stage?.showText??''),targetText=String(pending?.targetText??''),boxText=String(box?.textContent??''),spanCount=box?.querySelectorAll?.('span[id]')?.length||0,textElementCount=box?.querySelectorAll?.('.Textelement_start')?.length||0;
+  const pending=globalThis.__exportDialoguePending,stage=__wgProbe.stageManager.getCalculationStageState?.(),box=__exportDialogueBox();
+  const stageKey=String(stage?.currentDialogKey??''),stageText=String(stage?.showText??''),targetText=String(pending?.targetText??''),boxText=String(box?.textContent??''),spanCount=__exportDialogueSpans(box).length,textElementCount=box?.querySelectorAll?.(__exportUsesModernDialogueBox(box)?'.TextBox_textElement_start':'.Textelement_start')?.length||0;
   const preview=text=>String(text??'').slice(0,240),codePoints=text=>[...String(text??'')].slice(0,120).map(ch=>'U+'+ch.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
   return {
     pending:!!pending,
@@ -732,7 +748,7 @@ globalThis.__installNativeRendering=({events,envelopes,fps,firstSimulationFrame=
     if(!state)return;
     state.textSettled=true;
     state.settledMaskPrepared=false;
-    const els=[...document.querySelectorAll('.Textelement_start')],values=els.map(x=>Math.max(0,Math.min(1,Number(getComputedStyle(x).opacity)||0)));
+    const els=[...__exportAnimatedTextNodes()],values=els.map(x=>Math.max(0,Math.min(1,Number(getComputedStyle(x).opacity)||0)));
     state.stats.settleEvents=state.stats.settleEvents||[];
     state.stats.settleEvents.push({frame:globalThis.__exportCurrentFrame??-1,count:els.length,averageOpacity:values.length?values.reduce((a,b)=>a+b,0)/values.length:1,minOpacity:values.length?Math.min(...values):1,maxOpacity:values.length?Math.max(...values):1});
   };
@@ -815,7 +831,7 @@ globalThis.__stepExportFrame=async({t,elapsed,batch,lips})=>{
 
 globalThis.__gpuReadbackRendererScale=(width,height)=>{const p=__wgProbe.core.gameplay.pixiStage,app=p.currentApp,gl=app.renderer.gl,stage=app.stage;if(!globalThis.__gpuReadbackRendererOriginal)globalThis.__gpuReadbackRendererOriginal={width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,stageScaleX:stage.scale.x,stageScaleY:stage.scale.y};const logicalWidth=Number(p.stageWidth)||globalThis.__gpuReadbackRendererOriginal.width,logicalHeight=Number(p.stageHeight)||globalThis.__gpuReadbackRendererOriginal.height;app.renderer.resize(width,height);stage.scale.set(globalThis.__gpuReadbackRendererOriginal.stageScaleX*width/logicalWidth,globalThis.__gpuReadbackRendererOriginal.stageScaleY*height/logicalHeight);app.render();return {mode:'renderer-scale',logicalWidth,logicalHeight,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,stageScaleX:stage.scale.x,stageScaleY:stage.scale.y,originalWidth:globalThis.__gpuReadbackRendererOriginal.width,originalHeight:globalThis.__gpuReadbackRendererOriginal.height};};
 globalThis.__gpuDomState=null;
-globalThis.__gpuDomInstall=()=>{if(globalThis.__gpuDomState)return {installed:true};const state={preciseTextboxLoopAnimations:globalThis.__exportCaptureSettings?.preciseTextboxLoopAnimations===true,dirty:true,dirtyReason:'initial',suppress:false,captures:0,animationTimes:new WeakMap(),videoTimes:new WeakMap(),container:null,baseSprite:null,textboxContainer:null,textboxSprite:null,textSprite:null,baseTexture:null,textboxTexture:null,textTexture:null,maskSprite:null,maskTexture:null,maskGraphics:null,textEntries:[],textboxRoot:null,textSettled:false,settledMaskPrepared:false,atlasPlan:null,atlasActive:false,atlasPageTextures:[],textAtlasContainer:null,introTextContainer:null,textAtlasSprites:[],textClipGraphics:null,atlasStyleRestores:[],atlasObserverPaused:false,stats:{mutation:0,animation:0,video:0,ignoredInfiniteAnimations:0,ignoredTextboxInfiniteAnimations:0,infiniteAnimationSamples:0,handledTextAnimationSamples:0,handledTextboxAnimationSamples:0,handledIntroOpacitySamples:0,introActiveFrames:0,introAtlasEntries:0,baseOnlyAnimationSamples:0,fullAnimationSamples:0,baseOnlyVideoSamples:0,fullVideoSamples:0,baseOnlyRefreshes:0,fullRefreshes:0,capturePlanSamples:0,lastAnimation:null,lastVideo:null,maskFrames:0,atlasRefreshes:0,atlasPages:0,atlasEntries:0,settleEvents:[],textTransitions:[]}};const excluded=element=>element?.id==='pixiCanvas'||!!element?.closest?.('#ebg,#ebgOverlay,.html-body__effect-background,.html-body__effect-background-overlay');state.excluded=excluded;state.getTextboxRoot=()=>document.getElementById('textBoxMain')?.parentElement||null;state.markTextElements=()=>{for(const element of document.querySelectorAll('.Textelement_start'))element.setAttribute('data-gpu-text-char','1');const intro=document.getElementById('introContainer'),introStyle=intro?getComputedStyle(intro):null,introActive=!!(intro&&introStyle&&introStyle.display!=='none'&&introStyle.visibility!=='hidden'&&Number(introStyle.opacity)!==0),desired=new Set(),viewportWidth=Math.max(1,window.innerWidth||document.documentElement.clientWidth||1),viewportHeight=Math.max(1,window.innerHeight||document.documentElement.clientHeight||1);if(introActive){const wrapper=intro.firstElementChild?.firstElementChild;for(const element of [...(wrapper?.children||[])]){if(!(element instanceof Element))continue;const rect=element.getBoundingClientRect(),animations=element.getAnimations?.()||[];if(rect.width<=.1||rect.height<=.1||rect.width>=viewportWidth-8||rect.height>=viewportHeight-8||animations.length===0)continue;let opacityOnly=true;for(const animation of animations){const props=__gpuDomAnimationProperties(animation);if(props.length===0||!props.every(p=>p==='opacity')){opacityOnly=false;break;}}if(opacityOnly)desired.add(element);}}let changed=false;for(const element of document.querySelectorAll('[data-gpu-intro-text="1"]')){if(desired.has(element))continue;element.removeAttribute('data-gpu-intro-text');if(!element.classList?.contains('Textelement_start'))element.removeAttribute('data-gpu-text-char');changed=true;}for(const element of desired){if(!element.hasAttribute('data-gpu-intro-text')){element.setAttribute('data-gpu-intro-text','1');element.setAttribute('data-gpu-text-char','1');changed=true;}}state.introActive=introActive;state.stats.introAtlasEntries=desired.size;if(changed&&!state.suppress){state.dirty=true;state.dirtyReason='intro-atlas';}};const observer=new MutationObserver(records=>{if(state.suppress)return;for(const record of records){const target=record.target instanceof Element?record.target:record.target?.parentElement;if(excluded(target))continue;state.dirty=true;state.dirtyReason='mutation';state.stats.mutation++;break;}});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','src','value']});state.observer=observer;globalThis.__gpuDomState=state;return {installed:true};};
+globalThis.__gpuDomInstall=()=>{if(globalThis.__gpuDomState)return {installed:true};const state={preciseTextboxLoopAnimations:globalThis.__exportCaptureSettings?.preciseTextboxLoopAnimations===true,dirty:true,dirtyReason:'initial',suppress:false,captures:0,animationTimes:new WeakMap(),videoTimes:new WeakMap(),container:null,baseSprite:null,textboxContainer:null,textboxSprite:null,textSprite:null,baseTexture:null,textboxTexture:null,textTexture:null,maskSprite:null,maskTexture:null,maskGraphics:null,textEntries:[],textboxRoot:null,textSettled:false,settledMaskPrepared:false,atlasPlan:null,atlasActive:false,atlasPageTextures:[],textAtlasContainer:null,introTextContainer:null,textAtlasSprites:[],textClipGraphics:null,atlasStyleRestores:[],atlasObserverPaused:false,stats:{mutation:0,animation:0,video:0,ignoredInfiniteAnimations:0,ignoredTextboxInfiniteAnimations:0,infiniteAnimationSamples:0,handledTextAnimationSamples:0,handledTextboxAnimationSamples:0,handledIntroOpacitySamples:0,introActiveFrames:0,introAtlasEntries:0,baseOnlyAnimationSamples:0,fullAnimationSamples:0,baseOnlyVideoSamples:0,fullVideoSamples:0,baseOnlyRefreshes:0,fullRefreshes:0,capturePlanSamples:0,lastAnimation:null,lastVideo:null,maskFrames:0,atlasRefreshes:0,atlasPages:0,atlasEntries:0,settleEvents:[],textTransitions:[]}};const excluded=element=>element?.id==='pixiCanvas'||!!element?.closest?.('#ebg,#ebgOverlay,.html-body__effect-background,.html-body__effect-background-overlay');state.excluded=excluded;state.getTextboxRoot=()=>__exportTextboxCaptureRoot();state.markTextElements=()=>{for(const element of __exportAnimatedTextNodes())element.setAttribute('data-gpu-text-char','1');const intro=document.getElementById('introContainer'),introStyle=intro?getComputedStyle(intro):null,introActive=!!(intro&&introStyle&&introStyle.display!=='none'&&introStyle.visibility!=='hidden'&&Number(introStyle.opacity)!==0),desired=new Set(),viewportWidth=Math.max(1,window.innerWidth||document.documentElement.clientWidth||1),viewportHeight=Math.max(1,window.innerHeight||document.documentElement.clientHeight||1);if(introActive){const wrapper=intro.firstElementChild?.firstElementChild;for(const element of [...(wrapper?.children||[])]){if(!(element instanceof Element))continue;const rect=element.getBoundingClientRect(),animations=element.getAnimations?.()||[];if(rect.width<=.1||rect.height<=.1||rect.width>=viewportWidth-8||rect.height>=viewportHeight-8||animations.length===0)continue;let opacityOnly=true;for(const animation of animations){const props=__gpuDomAnimationProperties(animation);if(props.length===0||!props.every(p=>p==='opacity')){opacityOnly=false;break;}}if(opacityOnly)desired.add(element);}}let changed=false;for(const element of document.querySelectorAll('[data-gpu-intro-text="1"]')){if(desired.has(element))continue;element.removeAttribute('data-gpu-intro-text');if(!element.classList?.contains('Textelement_start'))element.removeAttribute('data-gpu-text-char');changed=true;}for(const element of desired){if(!element.hasAttribute('data-gpu-intro-text')){element.setAttribute('data-gpu-intro-text','1');element.setAttribute('data-gpu-text-char','1');changed=true;}}state.introActive=introActive;state.stats.introAtlasEntries=desired.size;if(changed&&!state.suppress){state.dirty=true;state.dirtyReason='intro-atlas';}};const observer=new MutationObserver(records=>{if(state.suppress)return;for(const record of records){const target=record.target instanceof Element?record.target:record.target?.parentElement;if(excluded(target))continue;state.dirty=true;state.dirtyReason='mutation';state.stats.mutation++;break;}});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden','src','value']});state.observer=observer;globalThis.__gpuDomState=state;return {installed:true};};
 globalThis.__gpuDomAnimationProperties=animation=>{const props=new Set();for(const frame of animation.effect?.getKeyframes?.()||[])for(const key of Object.keys(frame))if(!['offset','computedOffset','easing','composite'].includes(key))props.add(key);return [...props];};
 globalThis.__gpuDomCaptureScopeForTarget=(state,target,props=[])=>{const textbox=state.textboxRoot;if(textbox&&(target===textbox||textbox.contains(target)||target.contains?.(textbox)))return 'full';const style=getComputedStyle(target),position=style.position||'',paintOnly=new Set(['opacity','transform','translate','rotate','scale','filter','clipPath','webkitClipPath','backgroundColor','backgroundPosition','backgroundPositionX','backgroundPositionY','color','boxShadow','textShadow']);return (position==='absolute'||position==='fixed'||(props.length>0&&props.every(p=>paintOnly.has(p))))?'base':'full';};
 // Compare against the last successfully uploaded DOM image, not advancing clock time.

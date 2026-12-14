@@ -10,7 +10,7 @@
 
 | 使用环境 | 推荐版本（导出内核） | Windows 安装器 | 发行说明与校验 |
 | --- | --- | --- | --- |
-| Terre / WebGAL **4.6.7**（官方 Windows ZIP / Steam） | **1.4.1**（0.6.72） | [WebVideo+-Setup-1.4.1.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.4.1/WebVideo%2B-Setup-1.4.1.exe) | [v1.4.1](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.4.1) |
+| Terre / WebGAL **4.7.0**（官方 Windows ZIP） | **1.5.0**（0.6.74） | [WebVideo+-Setup-1.5.0.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.5.0/WebVideo%2B-Setup-1.5.0.exe) | [v1.5.0](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.5.0) |
 | Terre / WebGAL **4.6.4**、**MyGO 3.2.1** 或 **LoveLive（LL）** | **1.1.21**（0.6.73，4.6.4 稳定维护通道） | [WebVideo+-Setup-1.1.21.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.1.21/WebVideo%2B-Setup-1.1.21.exe) | [v1.1.21](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.21) |
 | 官方 Windows x64 **Craft 1.0.0** | **Craft 1.2.6c**（安装器 1.2.6.0c，内核 0.6.72） | [WebVideoCraft-Setup-1.2.6.0c.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/craft-v1.2.6.0c/WebVideoCraft-Setup-1.2.6.0c.exe) | [craft-v1.2.6.0c](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/craft-v1.2.6.0c) |
 
@@ -18,22 +18,22 @@
 
 **LoveLive（LL）适配仅在 Terre 4.6.4 维护线提供。**
 
-已 EOL 的 Terre 4.6.5、4.6.6、Craft RC1 / beta.2 的下载与兼容范围收纳于[历史版本说明](docs/LEGACY-VERSIONS.md)。
+已 EOL 的 Terre 4.6.5、4.6.6、4.6.7、Craft RC1 / beta.2 的下载与兼容范围收纳于[历史版本说明](docs/LEGACY-VERSIONS.md)。
 
-`main` 维护 Terre 4.6.7；Terre 4.6.4 和 Craft 分别在 `maint/terre-4.6.4` 和 `maint/craft` 维护。复现已发布版本时，请检出对应标签。
+`main` 维护 Terre 4.7.0；Terre 4.6.4 和 Craft 分别在 `maint/terre-4.6.4` 和 `maint/craft` 维护。复现已发布版本时，请检出对应标签。
 
 ## 安装与开始使用
 
 ### Terre / MyGO
 
-本版新增可选 H.265 / HEVC；默认 H.264，以及无损和传统兼容档保持不变。
+1.5.0 适配 Terre 4.7.0 的官方 Windows ZIP 与新版对话框；默认仍为 H.264，可选 H.265 / HEVC。未单独验证的 Steam 构建不在本次发布范围内。
 
 1. 保存工程并关闭 Terre，确认当前 Terre / WebGAL 版本及所用引擎。
 2. 按上表或历史版本说明下载对应的 `WebVideo+-Setup-*.exe`，运行并选择 Terre 安装目录。
 3. 默认安装常用模块；高级选项可单独增删功能、设置数据与缓存目录。灰选模块是其他已选功能的依赖。
 4. 安装完成后照常启动 Terre，在编辑器中使用 WebVideo+ 工具。
 
-支持标准版及 Steam 版常见的 Terre 主程序命名。可选 MyGO 集成优先使用已有本机引擎，不捆绑角色素材或模型。安装器若发现 Craft 或混合产品目录，会停止写入并提示选择对应产品。
+安装前请核对上表的宿主发行来源，而不只检查主程序名称。可选 MyGO 集成优先使用已有本机引擎，不捆绑角色素材或模型。安装器若发现 Craft 或混合产品目录，会停止写入并提示选择对应产品。
 
 更新时重新运行对应通道的安装器；编辑器内的更新提示按可确认的引擎版本推荐兼容发行页。
 
@@ -75,7 +75,7 @@ Craft 继续核验宿主与工程主程序的精确构建。MyGO 插件允许与
 
 舞台的 **“包含背景”与“包含立绘”可以独立勾选**，支持四种组合。有背景输出 MP4，无背景输出带 Alpha 的 MOV / WebM；两者都取消时，其他舞台效果仍保留，其余区域透明。“包含立绘”只控制 `changeFigure` 创建的对象画面，剧本命令、动作、等待与时长继续保留，不改写原工程。
 
-兼容捕获格式按引擎区分：Terre 1.1.16 保留 JPEG；Terre 1.3.9 和 Craft 1.2.1c 提供 JPEG / PNG 选择，默认 JPEG。PNG 避免截图阶段的压缩，最终 H.264 仍为有损编码。animation v2 支持精确匹配的 4.6.6 和 4.6.7 运行时。
+兼容捕获格式按引擎区分：Terre 1.1.16 保留 JPEG；Terre 1.3.9 和 Craft 1.2.1c 提供 JPEG / PNG 选择，默认 JPEG。PNG 避免截图阶段的压缩，最终 H.264 仍为有损编码。animation v2 支持精确匹配的 4.6.6、4.6.7 和 4.7.0 运行时。
 
 ### 手动切点
 
@@ -101,12 +101,12 @@ Terre 的工作缓存默认位于成片目录下的 `.webvideo-cache`；Craft �
 
 ## 文档与开发
 
-- Terre 使用指南：[1.1.20](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.1.20/docs/USER_GUIDE.md) / [1.4.1](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.4.1/docs/USER_GUIDE.md) / [1.3.13](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.3.13/docs/USER_GUIDE.md)，含详细功能、数据目录、AI 配置及[手动切点说明](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.4.1/docs/USER_GUIDE.md#按语句指定导出切点)
+- Terre 使用指南：[1.1.21](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.1.21/docs/USER_GUIDE.md) / [1.5.0](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.5.0/docs/USER_GUIDE.md) / [1.3.13](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.3.13/docs/USER_GUIDE.md)，含详细功能、数据目录、AI 配置及[手动切点说明](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.5.0/docs/USER_GUIDE.md#按语句指定导出切点)
 - Craft：[安装与管理](https://github.com/Stakataka-3030/WebVideo-Plus/blob/craft-v1.2.6.0c/craft/README.md)、[功能范围](https://github.com/Stakataka-3030/WebVideo-Plus/blob/craft-v1.2.6.0c/craft/FEATURE-COVERAGE.md)、[导出说明](https://github.com/Stakataka-3030/WebVideo-Plus/blob/craft-v1.2.6.0c/craft/EXPORT-PARITY.md)和[本版说明与验证范围](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/craft-v1.2.6.0c)
-- 构建与发布：Terre [1.1.20](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.1.20/docs/BUILDING.md) / [1.4.1](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.4.1/docs/BUILDING.md) / [1.3.13](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.3.13/docs/BUILDING.md)；Craft 见其安装与管理文档中的构建章节
-- 当前主线的 [1.4.1 发行说明](docs/releases/RELEASE_NOTES_1.4.1.md)、[历史发行说明索引](docs/releases/README.md)、[变更记录](CHANGELOG.md)与[仓库结构](docs/REPOSITORY.md)
+- 构建与发布：Terre [1.1.21](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.1.21/docs/BUILDING.md) / [1.5.0](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.5.0/docs/BUILDING.md) / [1.3.13](https://github.com/Stakataka-3030/WebVideo-Plus/blob/v1.3.13/docs/BUILDING.md)；Craft 见其安装与管理文档中的构建章节
+- 当前主线的 [1.5.0 发行说明](docs/releases/RELEASE_NOTES_1.5.0.md)、[历史发行说明索引](docs/releases/README.md)、[变更记录](CHANGELOG.md)与[仓库结构](docs/REPOSITORY.md)
 
-当前 `main` 的开发基线是 **1.4.1**（内部标识 **0.8.22**、安装器 Win32 版本 **1.4.1.0**、导出内核 **0.6.72**），以 [`version.json`](version.json) 为准。版本标签中的文档保留部分开发、候选和历史测试记录；是否正式发布、当前更新策略及验证边界请以上表的发行页为准。
+当前 `main` 的开发基线是 **1.5.0**（内部标识 **0.8.23**、安装器 Win32 版本 **1.5.0.0**、导出内核 **0.6.74**），以 [`version.json`](version.json) 为准。版本标签中的文档保留部分开发、候选和历史测试记录；是否正式发布、当前更新策略及验证边界请以上表的发行页为准。
 
 从源码构建不需要先下载旧版安装器；第三方输入按官方来源及 SHA-256 锁定，支持缓存和离线重新准备。Terre 的常用构建入口是 `prepare-build.ps1`、`build.ps1`、`build-product.ps1`，Craft 另用 `craft/build-craft-package.ps1`。请先检出对应发布标签，再按该标签的构建说明操作；根 `version.json` 与 Craft 的 `craft/version.json` 分别记录相应版本。
 

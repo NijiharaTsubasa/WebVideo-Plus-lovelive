@@ -1,8 +1,9 @@
 param(
  [Parameter(Mandatory=$true)][string]$TerreSource,
- [Parameter(Mandatory=$true)][ValidateSet("4.6.4","4.6.5","4.6.6","4.6.7","4.6.7-zip")][string]$HostVersion,
+ [Parameter(Mandatory=$true)][ValidateSet("4.6.4","4.6.5","4.6.6","4.6.7","4.6.7-zip","4.7.0")][string]$HostVersion,
  [string]$PackageRoot=(Join-Path $PSScriptRoot '../package'),
- [string]$OutputRoot=(Join-Path $PSScriptRoot '../.build/terre-install')
+ [string]$OutputRoot=(Join-Path $PSScriptRoot '../.build/terre-install'),
+ [switch]$HostedFormal
 )
 # File-level install/reinstall/uninstall checks on an owned disposable copy.
 # Does not launch Terre, use the user's installed host, or delete user data.
@@ -22,7 +23,11 @@ $manager=Join-Path $PackageRoot 'WebVideoPlus.Manager.exe'
 if(-not(Test-Path $manager)){throw 'Build the full product with -InternalBuild first.'}
 $product=Get-Content (Join-Path $PackageRoot 'product.json') -Raw | ConvertFrom-Json
 $versions=Get-Content (Join-Path $PSScriptRoot '../version.json') -Raw | ConvertFrom-Json
-if($product.version -ne $versions.productVersion -or $product.buildChannel -ne 'internal' -or -not $product.internalVersion){throw 'Use an internal build of the current checkout for isolated installer verification.'}
+if($product.version -ne $versions.productVersion){throw 'The test payload must match the current checkout.'}
+if($HostedFormal){
+ if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Formal install fixtures are restricted to GitHub-hosted Windows.'}
+ if($product.buildChannel -eq 'internal' -or $product.internalVersion){throw 'Expected the verified formal payload, not a development build.'}
+}elseif($product.buildChannel -ne 'internal' -or -not $product.internalVersion){throw 'Use an internal build of the current checkout for isolated installer verification.'}
 $executables=@(Get-ChildItem -LiteralPath $TerreSource -Filter '*.exe' -File | Where-Object {($_.BaseName -replace '[\s_-]+','') -eq 'WebGALTerre'})
 if($executables.Count -ne 1){throw 'Cannot uniquely identify official Terre executable.'}
 $exeName=$executables[0].Name

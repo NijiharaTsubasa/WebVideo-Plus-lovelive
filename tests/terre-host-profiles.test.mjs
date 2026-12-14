@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
-const versions=['4.6.4','4.6.5','4.6.6','4.6.7'];
+const versions=['4.6.4','4.6.5','4.6.6','4.6.7','4.7.0'];
 const built=spawnSync(process.execPath,['scripts/build-timeline.mjs'],{cwd:root,encoding:'utf8'});
 assert.equal(built.status,0,built.stdout+built.stderr);
 function once(source,find,replace){assert.equal(source.split(find).length,2,'Exact integration anchor must be unique: '+find.slice(0,100));return source.replace(find,()=>replace);}
@@ -23,7 +23,7 @@ function parser(version){
  const bundle=read('baseline/terre-'+version+'.js'),start=bundle.indexOf('var commandType$1;'),end=bundle.indexOf('function TabItem(',start);
  assert.ok(start>=0&&end>start);const context=vm.createContext({URL,WebVideoTools:{register(){}}});
  context.window=context;context.globalThis=context;
- vm.runInContext('const bo=(o,k,v)=>(o[k]=v);'+bundle.slice(start,end)+';globalThis.parse=parseScene;globalThis.types=commandType;',context);
+ vm.runInContext('const bo=(o,k,v)=>(o[k]=v),Wi=bo;'+bundle.slice(start,end)+';globalThis.parse=parseScene;globalThis.types=commandType;',context);
  for(const name of ['navigation-metadata','timeline-core','navigation-model','batch-next'])vm.runInContext(read('browser/'+name+'.js'),context);
  vm.runInContext('globalThis.batchNext=WebVideoBatchNext;',context);
  return {context,derive:source=>context.WebVideoTimelineCore.derive('games/demo/game/scene/start.txt',source,context.parse(source),context.types)};
@@ -66,7 +66,7 @@ test('product declares all host profiles without changing the legacy primary ide
 
 test('package integrity gates require all generated host profiles',()=>{
  const verifier=read('scripts/verify-package.mjs');
- assert.match(verifier,/supportedTerreVersions,\['4\.6\.4','4\.6\.5','4\.6\.6','4\.6\.7'\]/);
+ assert.match(verifier,/supportedTerreVersions,\['4\.6\.4','4\.6\.5','4\.6\.6','4\.6\.7','4\.7\.0'\]/);
  for(const file of ['product-ui/menu-patches.json','product-ui/character-map-patches.json','product-ui/game-patches.json','timeline/patches.json'])assert.ok(verifier.includes(file));
 });
 
@@ -74,7 +74,7 @@ test('the exact generated timeline payload loads helpers in production order',()
  for(const version of versions){
   const bundle=read('baseline/terre-'+version+'.js'),start=bundle.indexOf('var commandType$1;'),end=bundle.indexOf('function TabItem(',start),context=vm.createContext({URL});
   context.window=context;context.globalThis=context;
-  vm.runInContext('const bo=(o,k,v)=>(o[k]=v);'+bundle.slice(start,end)+';globalThis.parse=parseScene;globalThis.types=commandType;',context);
+  vm.runInContext('const bo=(o,k,v)=>(o[k]=v),Wi=bo;'+bundle.slice(start,end)+';globalThis.parse=parseScene;globalThis.types=commandType;',context);
   context.WebVideoHostProfile={terreVersion:version,supportsFigureDiff:version!=='4.6.4',transformFrom:version!=='4.6.4'};
   vm.runInContext(read('package/timeline/timeline-core.js'),context);
   const source='changeFigure:hero.png -id=hero;\nchangeFigureDiff:smile.png -id=hero;';

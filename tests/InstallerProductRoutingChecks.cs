@@ -27,6 +27,12 @@ public static class InstallerProductRoutingChecks {
   Put(terre,descriptor,"{\"id\":\"open-webgal.webgal\",\"version\":\"4.6.4\",\"webgalVersion\":\"4.6.5\"}");Check(InstallerProductRouting.TerreEngine(terre)=="","inconsistent version");
   Put(terre,descriptor,"{\"id\":\"webgal-mygo.mygo\",\"version\":\"3.2.1\",\"webgalVersion\":\"4.6.4\"}");Check(InstallerProductRouting.TerreEngine(terre)=="4.6.4","MyGO321legacy");
   Put(terre,descriptor,"{\"id\":\"webgal-mygo.mygo\",\"version\":\"3.2.2\",\"webgalVersion\":\"4.6.4\"}");Check(InstallerProductRouting.TerreEngine(terre)=="","unknownMyGO");Put(terre,descriptor,new string('x',65537));Check(InstallerProductRouting.TerreEngine(terre)=="","boundeddescriptor");
+  Put(terre,descriptor,"{\"id\":\"open-webgal.webgal\",\"version\":\"4.7.0\",\"webgalVersion\":\"4.7.0\"}");
+  Check(InstallerProductRouting.TerreEngine(terre)=="4.7.0","official470");
+  var old467=Row("v1.4.1","terre","[\"4.6.7\"]");var next470=Row("v1.5.0","terre","[\"4.7.0\"]");
+  Check(InstallerProductRouting.Select(new object[]{next470,old467},"terre","4.7.0").Version=="1.5.0","470 gets 1.5.0");
+  Check(InstallerProductRouting.Select(new object[]{next470,old467},"terre","4.6.7").Version=="1.4.1","467 stays on final line");
+  Check(CurrentReleaseUpdateCheck.Evaluate(new object[]{next470,old467},"4.6.7","1.4.1").Kind=="keep","no incompatible upgrade to 1.5.0");
   var legacy=Row("v1.1.7","terre","[\"4.6.4\"]");var next=Row("v1.2.0","terre","[\"4.6.5\"]");var c=Row("craft-v1.1.8.0c","craft");object[] rows={next,c,legacy};
   Check(InstallerProductRouting.Select(rows,"terre","4.6.4").Version=="1.1.7","464stayslegacy");Check(InstallerProductRouting.Select(rows,"terre","4.6.5").Version=="1.2.0","465latest");Check(InstallerProductRouting.Select(rows,"terre","").Url=="","unknown engine no redirect");Check(InstallerProductRouting.Select(rows,"craft").Version=="1.1.8.0","craft separate");
   Check(InstallerProductRouting.Select(new object[]{next,legacy},"craft").Url=="","no craft release unavailable");Check(InstallerProductRouting.Select(new object[0],"craft").Url=="","empty unavailable");

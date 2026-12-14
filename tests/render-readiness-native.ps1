@@ -1,9 +1,10 @@
-param([Parameter(Mandatory=$true)][string]$EngineRoot,[string]$PackageRoot=(Join-Path $PSScriptRoot '../package'),[string]$OutputRoot=(Join-Path $PSScriptRoot '../.build/render-readiness'),[string]$MediaToolDirectory='', [ValidateSet('webgal','mygo')][string]$Engine='webgal',[ValidateSet('jpeg','png')][string]$CaptureFormat='jpeg',[int]$CoreMemoryMiB=-1,[int]$ExpectedMemoryMiB=-1)
+param([Parameter(Mandatory=$true)][string]$EngineRoot,[string]$PackageRoot=(Join-Path $PSScriptRoot '../package'),[string]$OutputRoot=(Join-Path $PSScriptRoot '../.build/render-readiness'),[string]$MediaToolDirectory='', [ValidateSet('webgal','mygo')][string]$Engine='webgal',[ValidateSet('jpeg','png')][string]$CaptureFormat='jpeg',[int]$CoreMemoryMiB=-1,[int]$ExpectedMemoryMiB=-1,[string]$TemplateRoot='', [ValidateSet('default','classic','black','bare')][string]$TextboxVariant='default',[switch]$VerifyLayers)
 $ErrorActionPreference='Stop'
 $allowed=@{
  'd9efa39b4eabdb3a54c3d209ca5db6cb04d1cc60fdef3acdcd2532712a8a6d10'='4.6.4 prepared';
  '356f7184c80af8da4dd782e25c5b3fb89f55f1e8b9e9e18be6f50035763dc6b6'='4.6.5';
  'd2b34606a380b9575ce1e50ed2251cb5e38b3d6f9b00200b2b0f252a13d209c0'='4.6.6';
+ '9043f6a28ff83e2f8487aae08dd83a8d96946cb05de3c4b4c0324d104d6e7ab1'='4.7.0';
  '0407b5a6326ebaa1608d16541b79b4ccc54a0432947ae7d3a6a855606a68866e'='MyGO3.2.1'
 }
 $entry=Get-ChildItem (Join-Path $EngineRoot 'assets') -Filter 'index-*.js'|Where-Object {$allowed.ContainsKey((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())}
@@ -17,6 +18,15 @@ function Write-Text($relative,$value){$file=Join-Path $project $relative;New-Ite
 Write-Text 'game/config.txt' "Game_name:Readiness repair regression;`nDefault_Language:zh_CN;`nStage_Width:1920;`nStage_Height:1080;`n"
 Write-Text 'game/animation/animationTable.json' '[]'
 Write-Text 'game/userStyleSheet.css' ''
+if($TemplateRoot){
+ $destination=Join-Path $project 'game/template'
+ Copy-Item -LiteralPath $TemplateRoot -Destination $destination -Recurse
+ $templateFile=Join-Path $destination 'template.json'
+ $template=Get-Content -LiteralPath $templateFile -Raw|ConvertFrom-Json
+ $template.screens.textbox=$TextboxVariant
+ [IO.File]::WriteAllText($templateFile,($template|ConvertTo-Json -Depth 24),$utf8)
+}
+
 Write-Text 'game/scene/start.txt' @'
 setTextbox:hide -next;
 旁白:隐藏对白仍需完成逻辑提交。;
@@ -67,3 +77,36 @@ $probe=& $ffprobe -v error -count_frames -show_streams -of json (Join-Path $run 
 $video=@($probe.streams|Where-Object codec_type -eq 'video')[0]
 if($video.width -ne 1280 -or $video.height -ne 720 -or [int]$video.nb_read_frames -ne [int]$result.totalFrames){throw 'Decoded dimensions or frame count disagree.'}
 Write-Output "PASS native readiness: engine=$($result.engine.version) capture=$observedFormat frames=$($video.nb_read_frames); evidence=$run"
+
+if($VerifyLayers){
+ $ffmpeg=if(Test-Path (Join-Path $PackageRoot 'bin/ffmpeg.exe')){Join-Path $PackageRoot 'bin/ffmpeg.exe'}else{(Get-Command ffmpeg -ErrorAction Stop).Source}
+ if(-not $TemplateRoot -or $result.engine.version -ne '4.7.0'){throw 'The layer gate requires a packaged, pinned Terre 4.7.0 project.'}
+ foreach($kind in @('full','dialog')){
+  $job=Get-Content -LiteralPath (Join-Path $run 'full-work/request.json') -Raw|ConvertFrom-Json -AsHashtable
+  $job['jobDir']=Join-Path $run ("gpu-"+$kind+'-work');$job['output']=Join-Path $run $(if($kind -eq 'dialog'){'dialog.mov'}else{'gpu-full.mp4'})
+  $job['exportKind']=$kind
+  $job['expectedRuntimeVersion']='4.7.0';$job['expectedWebgalVersion']='4.7.0';$job['requireRuntimeParity']=$true
+  $job['gpuRawExport']=$true;$job['gpuRawMode']='recommended';$job['gpuRawCodec']='x264';$job['gpuRawDom']=$true
+  $job['settings']['gpuRawMode']='recommended'
+  $jobFile=Join-Path $run ("job-"+$kind+'.json'); [IO.File]::WriteAllText($jobFile,($job|ConvertTo-Json -Depth 60),$utf8)
+  $p=Start-Process -FilePath $exe -ArgumentList @('job','--request',('"'+$jobFile+'"')) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $run ("gpu-"+$kind+'.log')) -RedirectStandardError (Join-Path $run ("gpu-"+$kind+'-error.log'))
+  $null=$p.Handle
+  if(-not $p.WaitForExit(180000)){& taskkill /PID $p.Id /T /F | Out-Null;throw "Owned $kind export timed out: $run"}
+  $p.WaitForExit();$jobExit=$p.ExitCode;$p.Dispose()
+  $layer=Get-Content -LiteralPath (Join-Path $job.jobDir 'status.json') -Raw|ConvertFrom-Json
+  if($jobExit -ne 0 -or $layer.state -ne 'completed' -or $layer.result.engine.version -ne '4.7.0'){throw "4.7.0 $kind export failed: $($layer.message); $run"}
+  $info=& $ffprobe -v error -count_frames -show_streams -of json $job.output|ConvertFrom-Json
+  if($LASTEXITCODE -ne 0){throw "Cannot decode layer output"}
+  $stream=@($info.streams|Where-Object codec_type -eq 'video')[0]
+  if($stream.width -ne 1280 -or $stream.height -ne 720 -or [int]$stream.nb_read_frames -ne [int]$result.totalFrames){throw "4.7.0 $kind has mismatched timing or resolution"}
+  if($kind -eq 'dialog'){
+   if($stream.pix_fmt -notmatch '^yuva'){throw 'Dialogue export did not retain alpha.'}
+   $alpha=Join-Path $run 'alpha.gray'
+   & $ffmpeg -v error -y -i $job.output -vf 'alphaextract,scale=128:72' -f rawvideo -pix_fmt gray $alpha
+   if($LASTEXITCODE -ne 0){throw 'Could not sample decoded alpha.'}
+   & node -e "const b=require('node:fs').readFileSync(process.argv[1]);if(!b.includes(0)||!b.some(x=>x>32)){throw Error('Blank or opaque dialogue alpha')}" $alpha
+   if($LASTEXITCODE -ne 0){throw 'Dialogue output is blank or has no transparent pixels.'}
+  }
+  Write-Output "PASS native 4.7.0 $kind variant=$TextboxVariant frames=$($stream.nb_read_frames); evidence=$run"
+ }
+}
