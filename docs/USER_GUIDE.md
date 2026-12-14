@@ -9,7 +9,7 @@ Terre / WebGAL 4.7.0 。产品 1.5.0，内部标识 0.8.23，安装器 Win32 版
 
 4.6.6 / 4.6.7 的最终维护版见[历史版本说明](LEGACY-VERSIONS.md)。
 
-当前适配基线为 **Terre / WebGAL 4.7.0 官方 Windows ZIP**。4.6.4 / MyGO 使用 1.1.21；4.6.7 使用最终版 1.4.1。请按[项目首页](../README.md#下载与版本选择)列出的对应产品发布页选择安装包。
+当前适配基线为 **Terre / WebGAL 4.7.0 官方 Windows ZIP / Steam 27336414**。4.6.4 / MyGO 使用 1.1.21；4.6.7 使用最终版 1.4.1。请按[项目首页](../README.md#下载与版本选择)列出的对应产品发布页选择安装包。
 
 ## 共享素材与空白项目
 
@@ -141,7 +141,7 @@ Key 通过 Windows 当前用户 DPAPI 加密，存于所选 **WebVideo+ 数据�
 ## 安装与模块管理
 
 1. 从 [GitHub Releases](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.3.12) 下载本版的 `WebVideo+-Setup-*.exe`。
-2. 运行安装器并选择已有 **Terre / WebGAL 4.7.0 官方 Windows ZIP** 解压目录。
+2. 运行安装器并选择已有 **Terre / WebGAL 4.7.0 官方 Windows ZIP** 解压目录或匹配的 **Steam 27336414** 安装目录。
 3. 默认安装常用模块；在高级选项中可单独增删功能，并可选择 WebVideo+ 数据目录、导出工作缓存、安装缓存以及是否保留长期 Terre 恢复备份。灰选项目表示其他已选模块所需依赖。
 4. 完成后照常启动 Terre。
 

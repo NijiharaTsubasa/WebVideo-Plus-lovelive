@@ -10,7 +10,7 @@
 
 | 使用环境 | 推荐版本（导出内核） | Windows 安装器 | 发行说明与校验 |
 | --- | --- | --- | --- |
-| Terre / WebGAL **4.7.0**（官方 Windows ZIP） | **1.5.0**（0.6.74） | [WebVideo+-Setup-1.5.0.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.5.0/WebVideo%2B-Setup-1.5.0.exe) | [v1.5.0](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.5.0) |
+| Terre / WebGAL **4.7.0**（官方 Windows ZIP / Steam 27336414） | **1.5.0**（0.6.74） | [WebVideo+-Setup-1.5.0.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.5.0/WebVideo%2B-Setup-1.5.0.exe) | [v1.5.0](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.5.0) |
 | Terre / WebGAL **4.6.4**、**MyGO 3.2.1** 或 **LoveLive（LL）** | **1.1.21**（0.6.73，4.6.4 稳定维护通道） | [WebVideo+-Setup-1.1.21.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/v1.1.21/WebVideo%2B-Setup-1.1.21.exe) | [v1.1.21](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/v1.1.21) |
 | 官方 Windows x64 **Craft 1.0.0** | **Craft 1.2.6c**（安装器 1.2.6.0c，内核 0.6.72） | [WebVideoCraft-Setup-1.2.6.0c.exe](https://github.com/Stakataka-3030/WebVideo-Plus/releases/download/craft-v1.2.6.0c/WebVideoCraft-Setup-1.2.6.0c.exe) | [craft-v1.2.6.0c](https://github.com/Stakataka-3030/WebVideo-Plus/releases/tag/craft-v1.2.6.0c) |
 
@@ -26,7 +26,7 @@
 
 ### Terre / MyGO
 
-1.5.0 适配 Terre 4.7.0 的官方 Windows ZIP 与新版对话框；默认仍为 H.264，可选 H.265 / HEVC。未单独验证的 Steam 构建不在本次发布范围内。
+1.5.0 适配 Terre 4.7.0 的官方 Windows ZIP 与新版对话框；默认仍为 H.264，可选 H.265 / HEVC。Steam 仅接入已核对前端指纹的 27336414 构建，不把其他构建视为兼容。
 
 1. 保存工程并关闭 Terre，确认当前 Terre / WebGAL 版本及所用引擎。
 2. 按上表或历史版本说明下载对应的 `WebVideo+-Setup-*.exe`，运行并选择 Terre 安装目录。

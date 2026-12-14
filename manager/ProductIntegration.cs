@@ -7,9 +7,10 @@ namespace NativeVideo {
    {"4.6.6","7f448b16c4c44cf8438afa3cc114c1072d2cd66604d07e2b7fc2d332159d8577"},
    {"4.6.7","831744cc246a035397ee8e9b1ef531ee68974048afdbfcaa3b0f0991d2ffed71"},
    {"4.6.7-zip","adb3480aaaef9f320ac58118d64d4fb49368807c58ee9a4c57ec4c263b3bce35"},
-   {"4.7.0","ae7fd725f3d5268cbe376e4008079900d0240a39a6d694fa41ecd0c18ab37aeb"}
+   {"4.7.0","ae7fd725f3d5268cbe376e4008079900d0240a39a6d694fa41ecd0c18ab37aeb"},
+   {"4.7.0-steam","39591ba6f8ea514e596d59bc61044736dd632620b080c885ce9475ea30497cfb"}
   };
-  static string HostProfile(string source){return TerreHostCompatibility.Inspect(source,TerreBaselines).Profile;}
+  static string HostProfile(string source){string profile=TerreHostCompatibility.Inspect(source,TerreBaselines).Profile;return profile=="4.7.0-steam"?"4.7.0":profile;}
   static string HostAsset(string profile,string file){return Path.Combine(Files.Root,"hosts",profile,file);}
   static string ProductVersion{get{return VersionInfo.Product;}}static string InternalVersion{get{return VersionInfo.Internal;}}static string KernelVersion{get{return VersionInfo.Kernel;}}
   static object UpdateContext(string terre){var engine=J.TryRead(Path.Combine(terre,"assets/templates/WebGAL_Template/webgal-engine.json"));return J.O("productVersion",ProductVersion,"engineId",J.S(engine,"id"),"engineVersion",J.S(engine,"webgalVersion",J.S(engine,"version")));}

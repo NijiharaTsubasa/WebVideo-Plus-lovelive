@@ -3,5 +3,12 @@
   "bundle": "release/public/assets/index-B4R_xmH-.js",
   "baseHash": "ae7fd725f3d5268cbe376e4008079900d0240a39a6d694fa41ecd0c18ab37aeb",
   "releaseAsset": "WebGAL_Terre_Windows_4.7.0.zip",
-  "releaseAssetSha256": "f3f9b624096b5d6e87ee72b45f3386cbffc755fa33637010a6e452034e4533e6"
+  "releaseAssetSha256": "f3f9b624096b5d6e87ee72b45f3386cbffc755fa33637010a6e452034e4533e6",
+  "steam": {
+    "buildId": 27336414,
+    "bundle": "public/assets/index-CuqUd4CW.js",
+    "baseHash": "39591ba6f8ea514e596d59bc61044736dd632620b080c885ce9475ea30497cfb",
+    "zipBuildTimeMs": 1797056052941,
+    "steamBuildTimeMs": 1797057505179
+  }
 }
