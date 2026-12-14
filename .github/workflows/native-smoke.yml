@@ -380,8 +380,15 @@ jobs:
           $hostRoot = Join-Path $official 'release'
           $baseline = Get-Content baseline/terre-4.7.0.json -Raw | ConvertFrom-Json
           if ((Get-FileHash (Join-Path $official $baseline.bundle) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $baseline.baseHash) { throw 'Official host bundle does not match the compiled patch fixture' }
-          ./tests/terre-host-install.test.ps1 -TerreSource $hostRoot -HostVersion '4.7.0' -PackageRoot $payload.packageRoot -HostedFormal -OutputRoot (Join-Path $PWD '.build/ci-native-tests/terre470/install')
-          if ($LASTEXITCODE -ne 0) { throw '4.7.0 isolated host installation failed' }
+          $installRoot = Join-Path $PWD '.build/ci-native-tests/terre470/install'
+          ./tests/terre-host-install.test.ps1 -TerreSource $hostRoot -HostVersion '4.7.0' -PackageRoot $payload.packageRoot -HostedFormal -OutputRoot $installRoot
+          # The PowerShell fixture throws on failures and uses Start-Process, so it does not set LASTEXITCODE.
+          $proof = @(Get-ChildItem -LiteralPath $installRoot -Recurse -File -Filter 'summary.json' | Where-Object { $_.Directory.Parent.FullName -eq $installRoot })
+          if ($proof.Count -ne 1) { throw 'Expected exactly one 4.7.0 installation proof' }
+          $installed = Get-Content -LiteralPath $proof[0].FullName -Raw | ConvertFrom-Json
+          if (-not $installed.passed -or $installed.hostVersion -cne '4.7.0' -or $installed.productVersion -cne '1.5.0' -or -not $installed.globalBookkeepingUnchanged -or -not $installed.ownedDataCacheMarkersPreserved -or ($installed.operations -join ',') -cne 'install,reinstall,module-switch,uninstall-keep-data') {
+            throw '4.7.0 isolation and install lifecycle proof did not match'
+          }
           $media = Join-Path $PWD ('.build/ffmpeg-test/' + $lock.ffmpegTest.archiveRoot + '/bin')
           foreach ($variant in @('default','classic')) {
             ./tests/render-readiness-native.ps1 -EngineRoot (Join-Path $base 'WebGAL_Template') -TemplateRoot (Join-Path $base 'WebGAL_Default_Template') -TextboxVariant $variant -VerifyLayers -PackageRoot $payload.packageRoot -MediaToolDirectory $media -OutputRoot (Join-Path $PWD ('.build/ci-native-tests/terre470/' + $variant))
