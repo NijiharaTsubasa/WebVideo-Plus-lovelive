@@ -386,7 +386,8 @@ jobs:
           $proof = @(Get-ChildItem -LiteralPath $installRoot -Recurse -File -Filter 'summary.json' | Where-Object { $_.Directory.Parent.FullName -eq $installRoot })
           if ($proof.Count -ne 1) { throw 'Expected exactly one 4.7.0 installation proof' }
           $installed = Get-Content -LiteralPath $proof[0].FullName -Raw | ConvertFrom-Json
-          if (-not $installed.passed -or $installed.hostVersion -cne '4.7.0' -or $installed.productVersion -cne '1.5.0' -or -not $installed.globalBookkeepingUnchanged -or -not $installed.ownedDataCacheMarkersPreserved -or ($installed.operations -join ',') -cne 'install,reinstall,module-switch,uninstall-keep-data') {
+          $expectedProductVersion = (Get-Content -LiteralPath 'version.json' -Raw | ConvertFrom-Json).productVersion
+          if (-not $installed.passed -or $installed.hostVersion -cne '4.7.0' -or $installed.productVersion -cne $expectedProductVersion -or -not $installed.globalBookkeepingUnchanged -or -not $installed.ownedDataCacheMarkersPreserved -or ($installed.operations -join ',') -cne 'install,reinstall,module-switch,uninstall-keep-data') {
             throw '4.7.0 isolation and install lifecycle proof did not match'
           }
           $media = Join-Path $PWD ('.build/ffmpeg-test/' + $lock.ffmpegTest.archiveRoot + '/bin')
