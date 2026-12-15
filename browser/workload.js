@@ -221,14 +221,15 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   let end;
   if(w.command==='pixiPerform'&&w.hold)end=hasStop?stop:fullDurationMs;
   else if(w.command==='setLighting'&&w.looping)end=hasStop?stop:fullDurationMs;
-  else if(w.hold&&dormantHoldCommands.has(w.command)){
+  else if(w.hold&&(dormantHoldCommands.has(w.command)||w.command==='setLighting')){
    end=start+duration;
    if(hasStop)end=Math.min(end,stop);
   }else end=hasStop?stop:start+duration;
   end=Math.min(fullDurationMs,end);
+  // setCamera samples elapsed time since its own start, so replaying the move is sufficient.
   // Native transform timelines integrate shared RAF deltas. Rebuild that driver
   // history at a cut inside an animation instead of starting with a new phase.
-  if(Number.isFinite(end)&&end>start+.01)replayWindows.push({startMs:start,endMs:end,command:w.command,line:Number(w.line)+1,hold:!!w.hold,dormantRestorable:!!(w.hold&&dormantHoldCommands.has(w.command)),rootReplay:dormantHoldCommands.has(w.command),noCut:w.command==='pixiPerform'||w.command==='say'});
+  if(Number.isFinite(end)&&end>start+.01)replayWindows.push({startMs:start,endMs:end,command:w.command,line:Number(w.line)+1,hold:!!w.hold,dormantRestorable:!!(w.hold&&dormantHoldCommands.has(w.command)),rootReplay:w.command!=='setCamera'&&dormantHoldCommands.has(w.command),noCut:w.command==='pixiPerform'||w.command==='say'});
  }
  const resolvedExitReplay=[],usedStageExits=new Set();
  // Only exits within two milliseconds can match. Keep the original array

@@ -1,3 +1,13 @@
+const exportGltfFigures=stage=>(stage.figureObjects||[]).filter(object=>object.sourceType==='gltf'&&!object.gltfLayoutOnly);
+const exportGltfFigureReady=object=>object.gltfRuntime?.isReady&&object.pixiContainer?.children?.length;
+globalThis.__exportGltfLoadingState=()=>{
+  const probe=globalThis.__wgProbe,stage=probe?.core?.gameplay?.pixiStage;
+  if(!stage||probe.adapter?.id!=='lovelive')return null;
+  const status=probe.getCharacterLoadingStatus();
+  const failure=globalThis.__exportGltfFailure??(status?.phase==='error'?(status.error??'unknown'):null);
+  return {phase:status?.phase,pending:exportGltfFigures(stage).filter(object=>!exportGltfFigureReady(object)).map(object=>object.key),
+    ...(failure?{error:String(failure.message||failure)}:{})};
+};
 globalThis.__exportWaitForGltf=async()=>{
   const probe=globalThis.__wgProbe,stage=probe?.core?.gameplay?.pixiStage;
   if(!stage||probe.adapter?.id!=='lovelive')return;
@@ -8,8 +18,8 @@ globalThis.__exportWaitForGltf=async()=>{
     if(globalThis.__exportGltfFailure)throw new Error('glTF角色加载失败：'+String(globalThis.__exportGltfFailure?.message||globalThis.__exportGltfFailure));
     const status=probe.getCharacterLoadingStatus();
     if(status?.phase==='error')throw new Error('glTF角色准备失败：'+String(status.error?.message||status.error));
-    const figures=(stage.figureObjects||[]).filter(object=>object.sourceType==='gltf');
-    if(status?.phase!=='loading'&&figures.every(object=>object.gltfRuntime?.isReady&&object.pixiContainer?.children?.length)){
+    const figures=exportGltfFigures(stage);
+    if(status?.phase!=='loading'&&figures.every(exportGltfFigureReady)){
       // A motion/expression command is a Promise queue even with cached inputs.
       return;
     }
@@ -83,7 +93,7 @@ function installStageAssetBarrier() {
   if(globalThis.__wgProbe?.adapter?.id==='lovelive')await __exportWaitForGltf();
   const stage=__wgProbe.core.gameplay.pixiStage;
   const missing=()=>[...stage.backgroundObjects,...stage.figureObjects].filter(object=>{
-   if(!object.sourceUrl)return false;
+   if(!object.sourceUrl||object.gltfLayoutOnly)return false;
    const children=object.pixiContainer?.children||[];
    if(!children.length)return true;
    const url=decodeURIComponent(new URL(object.sourceUrl,location.href).pathname);

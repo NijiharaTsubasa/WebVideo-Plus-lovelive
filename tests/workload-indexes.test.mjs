@@ -61,7 +61,7 @@ test('a cut during a camera move can replay from the beginning of the move',()=>
  assert.equal(camera.plannedDurationMs,1000);
  assert.equal(window.startMs,50);
  assert.equal(window.endMs,1050);
- assert.equal(window.rootReplay,true);
+ assert.equal(window.rootReplay,false);
  assert.equal(window.dormantRestorable,true);
 });
 
@@ -83,6 +83,21 @@ test('a looping light supplies replay history until it is replaced',()=>{
  assert.equal(window.startMs,50);
  assert.equal(window.endMs,1800);
  assert.equal(window.noCut,false);
+});
+
+test('a held light only needs replay during its fade and finite animation',()=>{
+ const content=JSON.stringify({enter:{duration:400}});
+ const windowFor=(durationMs,stopMs)=>context.__buildNativeWorkload({
+  script:`setLighting:${content} -keep;`,
+  parsed:{sentenceList:[{command:9001,commandRaw:'setLighting',content,args:[{key:'keep',value:true}]}]},
+  root:'C:/fixture',animations:{},media:{},fps:30,
+  timing:{lineTimes:[50],durationSeconds:60,performWindows:[
+   {line:0,command:'setLighting',role:'primary',startMs:50,stopMs,durationMs,hold:true,looping:false},
+  ]},
+ }).replayWindows.find(w=>w.command==='setLighting');
+ assert.equal(windowFor(400,50000).endMs,450);
+ assert.equal(windowFor(400,200).endMs,200);
+ assert.equal(windowFor(0,50000),undefined);
 });
 
 test('handheld snippets keep measured phase and preserve native args across JSON forms',()=>{
