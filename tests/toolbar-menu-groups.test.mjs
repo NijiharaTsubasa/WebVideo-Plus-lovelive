@@ -68,3 +68,21 @@ test('navigator represents camera shake and walk-only adjustments without droppi
  assert.equal(rows[2].title,'走路起伏 · hero');assert.equal(rows[2].parts[0].items[0],'停止');
  assert.equal(rows[2].parentId,rows[3].id);assert.equal(rows[3].speakerSourceType,'id');
 });
+
+test('multi-speaker dialogue validates each visible ID without splitting a literal ID',()=>{
+ const box=vm.createContext({WebGALProjectEngine:{getSnapshot:()=>true}});
+ for(const name of ['navigation-metadata','navigation-model','timeline-core','project-core'])vm.runInContext(read('browser/'+name+'.js'),box);
+ function inspect(ids){
+  const rows=ids.map(id=>['changeFigure','actor.png',{id}]);
+  rows.push(['say','together',{speaker:'group',figureId:'alpha+beta'}]);
+  const source=ids.map(id=>'changeFigure:actor.png -id='+id+';').concat('group:together -figureId=alpha+beta;').join('\n');
+  const parsed={sentenceList:rows.map(([commandRaw,content,args],line)=>({commandRaw,content,args:Object.entries(args).map(([key,value])=>({key,value})),startLine:line,endLine:line}))};
+  const model=box.WebVideoTimelineCore.derive('games/demo/game/scene/start.txt',source,parsed,{});
+  return [model.rows.at(-1).speakerSourceType,box.WebVideoProjectCore.inspect(model,{markers:[]}).issues.length];
+ }
+ assert.deepEqual(inspect(['alpha','beta']),['id',0]);
+ assert.deepEqual(inspect(['alpha+beta']),['id',0]);
+ assert.deepEqual(inspect(['alpha']),['invalid',1]);
+ box.WebGALProjectEngine.getSnapshot=()=>false;
+ assert.deepEqual(inspect(['alpha','beta']),['invalid',1]);
+});

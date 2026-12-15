@@ -22,6 +22,10 @@ function webVideoExpressionPreparation(model,native){
   if(row.command==='say'){
    if(a.speaker!==undefined&&a.speaker!==null)speaker=String(a.speaker);if(raw?.commandRaw===''||a.clear===true)speaker='';
    const originalId=typeof a.figureId==='string'||typeof a.figureId==='number'?String(a.figureId):'',narration=!speaker,hasId=!!originalId.trim(),explicitPositions=positions.filter(p=>a[p]===true),usesPosition=!hasId&&a.id!==true&&explicitPositions.length===1,position=explicitPositions[0],target=usesPosition?byPosition.get(position):states.get(originalId);
+   if(!uncertain&&!target&&originalId.includes('+')&&window.WebGALProjectEngine?.getSnapshot?.()&&originalId.split('+').every(key=>states.has(key))){
+    rows.push({row,speaker,narration,id:originalId,eligible:false,manualEligible:false,convertToId:false,missingTemplateId:false,template:null,alreadyPrepared:false,reason:'多人对白请分别设置各立绘的表情'});
+    previous=row;continue;
+   }
    const alive=target&&!target.gone&&states.get(target.id)===target&&(!position||target.position===position),missingTemplateId=!narration&&usesPosition&&alive&&!target.explicit,id=usesPosition&&target?target.id:originalId;
    const valid=!uncertain&&alive&&explicitPositions.length<=1&&(hasId||usesPosition&&target.explicit),eligible=!narration&&!!valid,convertToId=eligible&&usesPosition;if(missingTemplateId)needsIdConversion=true;
    const intended=hasId||a.id===true||positions.some(p=>a[p]!==undefined&&a[p]!==false);if(!narration&&intended&&!valid&&!missingTemplateId){needsConfiguration=true;if(firstProblemLine===null)firstProblemLine=row.startLine;}

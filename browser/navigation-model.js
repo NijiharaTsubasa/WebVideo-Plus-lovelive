@@ -41,8 +41,10 @@
    if(flags.some(key=>args[key]!==true)||flags.length>1||(own(args,'id')&&args.id!==true&&args.id!==false))return invalid();
    if(hasId||idMode){
     if(flags.length||!hasId||!['string','number'].includes(typeof args.figureId))return invalid();
-    const id=String(args.figureId);if(!id.trim()||id!==id.trim()||!figures.has(id))return invalid();
-    return {label:idLabel(id),invalid:false,type:'id'};
+    const id=String(args.figureId);if(!id.trim()||id!==id.trim())return invalid();
+    const speakers=!figures.has(id)&&root.WebGALProjectEngine?.getSnapshot?.()?id.split('+'):[id];
+    if(!speakers.every(key=>figures.has(key)))return invalid();
+    return {label:speakers.map(idLabel).join('+'),invalid:false,type:'id'};
    }
    return {label:flags.length?M.speakerPositions[flags[0]]:'画外音',invalid:false,type:flags.length?'position':'offscreen'};
   };

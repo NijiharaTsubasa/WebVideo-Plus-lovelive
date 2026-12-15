@@ -150,7 +150,10 @@
    }
    if(s.command==='say'){
     const id=String(s.args.figureId||(positions.find(p=>s.args[p]===true)?'fig-'+positions.find(p=>s.args[p]===true):''));
-    if(s.args.figureId&&!declared.has(String(s.args.figureId)))issue(s,'figure-not-seen','本场景此前未见 ID '+s.args.figureId+'，请核对是否由调用场景建立');
+    if(s.args.figureId&&!declared.has(id)){
+     const speakers=root.WebGALProjectEngine?.getSnapshot?.()?id.split('+'):[id];
+     for(const key of new Set(speakers))if(!declared.has(key))issue(s,'figure-not-seen','本场景此前未见 ID '+key+'，请核对是否由调用场景建立');
+    }
     const state=states.get(id);if(state){rowDetails.set(s.id,{...state});if(state.expression&&state.motion){const old=runs.get(id),n=old?.expression===state.expression&&old?.motion===state.motion?old.count+1:1;runs.set(id,{expression:state.expression,motion:state.motion,count:n});if(n===3)issue(s,'repeated-performance','连续 3 句的表情、动作均相同：'+state.expression+' / '+state.motion);}else runs.delete(id);}
    }
   }

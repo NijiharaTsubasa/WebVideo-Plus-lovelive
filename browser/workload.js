@@ -66,7 +66,9 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   if(cmd==='say'&&params.vocal){
    const voiceInfo=info('vocal',params.vocal);voiceMs=Number(voiceInfo.durationMs);
    if(!Number.isFinite(voiceMs)||voiceMs<=0||voiceInfo.hasAudio===false)throw Error('配音资源未取得有效音频时长（第'+(range.start+1)+'行）：'+params.vocal);
-   audio.push({kind:'voice',path:local('vocal',params.vocal),atMs:cursor,endMs:cursor+voiceMs,volume:volume(params.volume,false),loop:false,target:speakerTarget(params)});
+   const target=speakerTarget(params);
+   audio.push({kind:'voice',path:local('vocal',params.vocal),atMs:cursor,endMs:cursor+voiceMs,volume:volume(params.volume,false),loop:false,target,
+    ...(globalThis.__wgProbe?.resolveSpeechFigureIds&&target?.includes('+')?{sourceIndex:i}:{})});
    snippet=snippet.replace(/\s+-vocal=[^;]*?(?=\s+-|;|$)/,'');
   }
   const namedDuration=cmd==='setAnimation'?ensureAnimation(s.content):0;
@@ -201,6 +203,11 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
  events.sort((a,b)=>a.atMs-b.atMs||controlOrder(a)-controlOrder(b));
  const fullDuration=timing?.durationSeconds??(Math.ceil(Math.max(cursor,...videoCues.filter(v=>v.target==='fullscreen').map(v=>v.atMs+v.durationMs))/1000)+1),fullDurationMs=fullDuration*1000;
  const replayWindows=[];
+ // A cut within a shared vocal must replay the say that chose its stage targets.
+ for(const track of audio)if(track.kind==='voice'&&track.sourceIndex!==undefined){
+  const startMs=Math.round(track.atMs),endMs=Math.min(track.endMs,fullDurationMs);
+  if(endMs>startMs)replayWindows.push({startMs,endMs,command:'vocal-mouth',line:statementRange(parsed.sentenceList[track.sourceIndex],track.sourceIndex).start+1});
+ }
  for(const lifetime of activeLiveLifetimes.values()){
   lifetime.endMs=Math.round(fullDurationMs);
   if(lifetime.endMs>lifetime.startMs)live2dLifetimes.push(lifetime);

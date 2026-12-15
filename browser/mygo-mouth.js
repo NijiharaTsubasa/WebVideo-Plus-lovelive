@@ -3,7 +3,7 @@
 function installMygoExportMouth() {
  const stage=__wgProbe.core.gameplay.pixiStage, active=new Map(), textures=new Map(), bound=new WeakSet();
  const setMouth=stage.setModelMouthY.bind(stage),closed=new Set();
- let simulatedTarget=null;
+ let simulatedTargets=new Set();
  globalThis.__exportSpeechGeneration=0;
  const apply=(inner,value)=>{
   const core=inner?.coreModel;if(!core)return;
@@ -41,13 +41,13 @@ function installMygoExportMouth() {
  globalThis.__exportSetSpeechMode=(target,voiced)=>{
   // Invalidate old say callbacks, including callbacks created during fast seek.
   ++globalThis.__exportSpeechGeneration;
-  if(simulatedTarget&&!active.has(simulatedTarget))close(simulatedTarget);
-  simulatedTarget=voiced?null:target||null;
+  for(const key of simulatedTargets)if(!active.has(key))close(key);
+  simulatedTargets=new Set(voiced||!target?[]:Array.isArray(target)?target:[target]);
  };
  stage.setModelMouthY=(key,level)=>{
-  // Native simulated speech may write only to this line's explicit target.
+  // Native simulated speech may write only to this line's explicit targets.
   // Offline voiced envelopes use setMouth directly and keep their own lifetime.
-  if(key!==simulatedTarget)return;
+  if(!simulatedTargets.has(key))return;
   closed.delete(key);setMouth(key,level);
  };
  globalThis.__exportRefreshMouth=refresh;
@@ -55,7 +55,7 @@ function installMygoExportMouth() {
  globalThis.__mygoApplyLip=lip=>{
   if(!lip.active){
    if(active.has(lip.target)){
-    if(lip.target!==simulatedTarget)close(lip.target);
+    if(!simulatedTargets.has(lip.target))close(lip.target);
     active.delete(lip.target);textures.delete(lip.target);
    }
    return;
