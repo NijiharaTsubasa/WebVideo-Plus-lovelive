@@ -85,6 +85,8 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
   const clear=params.clear===true||(typeof params.clear==='number'&&params.clear!==0)||(typeof params.clear==='string'&&params.clear.trim().toLowerCase()==='true');
   const visualOnly=(hasWalk||hasColor)&&!s.content&&!clear;
   // Both live snippets and the restoration prefix run on the absolute simulation clock.
+  if(cmd==='changeFigure'&&params.bfxPose!=null&&globalThis.BeifengSceneMotionPreview?.poseData)
+   snippet=snippet.replace(/(?= -)/,' -poseAt='+Math.round(cursor));
   if(hasWalk)snippet=snippet.replace(/(?= -)/,' -walkAt='+Math.round(cursor));
   if(hasColor)snippet=snippet.replace(/(?= -)/,' -colorAt='+Math.round(cursor));
   if(cmd==='setHandheld'||cmd==='setWind')snippet=stampStageEffect(snippet,s.content,Math.round(cursor));

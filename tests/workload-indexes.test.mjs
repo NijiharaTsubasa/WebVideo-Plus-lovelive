@@ -178,3 +178,15 @@ test('wind and palette retain authored start times without replacing the active 
  assert.match(plan.events[2].script,/ -colorAt=440 /);
  assert.deepEqual(Array.from(plan.live2dLifetimes,life=>[life.startMs,life.endMs]),[[0,1800]]);
 });
+
+test('restoring a custom pose uses the original simulation time when the engine supports it',()=>{
+ const script='changeFigure:hero.json -id=hero -bfxPose={"p":{},"d":{},"ms":600};';
+ const parsed={sentenceList:[{command:2,commandRaw:'changeFigure',content:'hero.json',startLine:0,endLine:0,
+  args:[{key:'id',value:'hero'},{key:'bfxPose',value:'{"p":{},"d":{},"ms":600}'}]}]};
+ const runtime=vm.createContext({BeifengSceneMotionPreview:{}});
+ vm.runInContext(fs.readFileSync(new URL('../browser/workload.js',import.meta.url),'utf8'),runtime);
+ const input={script,parsed,root:'C:/fixture',animations:{},media:{},fps:30,timing:{lineTimes:[420],durationSeconds:2}};
+ assert.equal(runtime.__buildNativeWorkload(input).events[0].script,script);
+ runtime.BeifengSceneMotionPreview.poseData=()=>null;
+ assert.equal(runtime.__buildNativeWorkload(input).events[0].script,script.replace(' -id',' -poseAt=420 -id'));
+});
