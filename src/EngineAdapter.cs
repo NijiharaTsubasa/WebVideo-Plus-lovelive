@@ -10,7 +10,6 @@ namespace NativeVideo {
  // defaults, split chunks and CSS stay identical to the game being exported.
  public sealed class EngineAdapter {
   public const string MygoHash = "0407b5a6326ebaa1608d16541b79b4ccc54a0432947ae7d3a6a855606a68866e";
-  const string BeifengMygoHash = "2dbb9465b511d6edec08694acc9bf3a7ed72c638f7758b76ada73e26715dd46e";
   const string MygoExpressionPlugin="assets/index.es-Zih9sQ-u.js";
   const string BundledWebgalBundle = "assets/index-R1tKotR6.js";
   public readonly string Id, Version, Source, Bundle, SourceKind, FallbackReason;
@@ -72,7 +71,7 @@ namespace NativeVideo {
     // actual engine first; only the structural patch contract decides whether it
     // is safe enough for offline export.
     // Validate before selection so unsupported project plugins retain the
-    // existing visible fallback to a verified canonical MyGO runtime.
+    // existing visible fallback to a supported MyGO runtime.
     if(!SupportedMygoExpressionPlugin(root))throw new IOException("MyGO Live2D 表情插件缺失或结构不兼容");
     adapter.Patch(File.ReadAllText(main));
     return adapter;
@@ -146,7 +145,12 @@ namespace NativeVideo {
     string bundle=MainBundle(root);
     if(bundle==null||!File.Exists(bundle)||new FileInfo(bundle).Length>=8*1024*1024)return null;
     string digest=Files.Hash(bundle);
-    if((digest!=MygoHash&&digest!=BeifengMygoHash)||!SupportedMygoExpressionPlugin(root))return null;
+    if(digest==MygoHash){
+     if(!SupportedMygoExpressionPlugin(root))return null;
+    }else{
+     string reason;
+     if(TryMygoProjectRuntime(root,out reason)==null)return null;
+    }
     hash=digest;
     return bundle;
    } catch { return null; }
