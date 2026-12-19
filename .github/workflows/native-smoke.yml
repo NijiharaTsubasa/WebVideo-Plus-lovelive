@@ -40,6 +40,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Installer product/channel checks failed" }
           pwsh -NoLogo -NoProfile -File .\tests\recent-install-record.portable.ps1
           if ($LASTEXITCODE -ne 0) { throw "Recent install record isolation checks failed" }
+          pwsh -NoLogo -NoProfile -File ./tests/manual-library-delete.portable.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Custom library deletion checks failed" }
           node tests/update-check-and-atlas.mjs
           if ($LASTEXITCODE -ne 0) { throw "Update and atlas checks failed" }
           .\tests\build-inputs.test.ps1
