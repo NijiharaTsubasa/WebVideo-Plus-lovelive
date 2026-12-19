@@ -63,13 +63,19 @@ public static class GltfResourceScanChecks {
    string actorLine="changeFigure:actor/config.json;", cameraLine="setCamera:{\"version\":1,\"scope\":\"stage\",\"action\":\"capture\"};";
    string lightingLine="setLighting:{\"version\":2,\"enabled\":true,\"lights\":[]};", customLine="customStageCommand:;";
    var staged=Path.Combine(home,"well-known-commands");
-   var directed=new ProjectAssets(project,staged,project,string.Join("\n",actorLine,cameraLine,lightingLine,customLine),null,LoveLive(project));
-   directed.Scan(J.O("sentenceList",new[]{
+   var directed=new ProjectAssets(project,staged,project,string.Join("\n",actorLine,cameraLine,lightingLine,"setHandheld:{};","setWind:{};",customLine),null,LoveLive(project));
+   var directedReport=directed.Scan(J.O("sentenceList",new[]{
     J.O("command",1,"commandRaw","changeFigure","content","actor/config.json"),
     J.O("command",9002,"commandRaw","setCamera","content","{\"version\":1,\"scope\":\"stage\",\"action\":\"capture\"}"),
     J.O("command",9001,"commandRaw","setLighting","content","{\"version\":2,\"enabled\":true,\"lights\":[]}"),
+    J.O("command",9011,"commandRaw","setHandheld","content","{}"),
+    J.O("command",9012,"commandRaw","setWind","content","{}"),
     J.O("command",9999,"commandRaw","customStageCommand","content","")
    }));
+   var customWarnings=J.A(J.Get(directedReport,"warnings")).Where(w=>J.S(w,"kind")=="custom-command").ToArray();
+   Check(customWarnings.Length==1&&J.S(customWarnings[0],"file")=="customStageCommand","Only unknown commands should trigger compatibility warnings");
+   var required=(System.Collections.Generic.HashSet<string>)typeof(ProjectAssets).GetField("requiredLibraries",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(directed);
+   Check(required.Contains("live2d.min.js")&&required.Contains("live2dcubismcore.min.js"),"Unknown commands must retain both Live2D library checks");
    directed.CopyShared();
    Check(File.Exists(Path.Combine(staged,"game/3d/figure/actor/mesh.glb")),"Used glTF model must still be copied");
    Check(File.Exists(Path.Combine(staged,"game/3d/runtime/good.js")),"Required runtime resources must still be copied");
