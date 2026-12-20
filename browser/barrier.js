@@ -8,7 +8,7 @@ globalThis.__exportGltfLoadingState=()=>{
   return {phase:status?.phase,pending:exportGltfFigures(stage).filter(object=>!exportGltfFigureReady(object)).map(object=>object.key),
     ...(failure?{error:String(failure.message||failure)}:{})};
 };
-globalThis.__exportWaitForGltf=async()=>{
+globalThis.__exportWaitForGltf=async({commitOnly=false}={})=>{
   const probe=globalThis.__wgProbe,stage=probe?.core?.gameplay?.pixiStage;
   if(!stage||probe.adapter?.id!=='lovelive')return;
   const embed=globalThis.__pwClock?.controller?._embedder;
@@ -18,7 +18,9 @@ globalThis.__exportWaitForGltf=async()=>{
     if(globalThis.__exportGltfFailure)throw new Error('glTF角色加载失败：'+String(globalThis.__exportGltfFailure?.message||globalThis.__exportGltfFailure));
     const status=probe.getCharacterLoadingStatus();
     if(status?.phase==='error')throw new Error('glTF角色准备失败：'+String(status.error?.message||status.error));
-    const figures=exportGltfFigures(stage);
+    // Inside runFor only wait for the engine's async stage commit. Mounted
+    // objects are checked by the outer barrier, which can drain zero timers.
+    const figures=commitOnly?[]:exportGltfFigures(stage);
     if(status?.phase!=='loading'&&figures.every(exportGltfFigureReady)){
       // A motion/expression command is a Promise queue even with cached inputs.
       return;
@@ -33,7 +35,7 @@ globalThis.__exportWaitForGltf=async()=>{
     }
     if(realNow()-start>timeoutMs)throw new Error('glTF角色准备超时：'+figures.filter(object=>!object.gltfRuntime?.isReady).map(object=>object.key).join(', '));
     await new Promise(resolve=>embed.setTimeout(resolve,2));
-    await globalThis.__pwClock.controller.runFor(0);
+    if(!commitOnly)await globalThis.__pwClock.controller.runFor(0);
   }
 };
 
