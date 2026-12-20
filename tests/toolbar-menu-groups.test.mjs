@@ -58,17 +58,18 @@ test('extended project insertion shows handheld and wind between camera and ligh
 test('navigator represents camera shake and walk-only adjustments without dropping the figure',()=>{
  const box=vm.createContext({WebGALProjectEngine:{figureUpdateOnly:(source,args)=>source.startsWith('changeFigure: ')&&args.some(a=>a.key==='walk')}});
  for(const name of ['navigation-metadata','navigation-model','timeline-core'])vm.runInContext(read('browser/'+name+'.js'),box);
- const script=['changeFigure:hero.png -id=hero;',
+ const script=['changeFigure:hero.png -id=hero -walk=3 -hairColor=off -irisColor=inherit;',
   'setHandheld:{"enabled":false};',
   'changeFigure: -id=hero -walk=off -next;',
   'hero:still on stage -figureId=hero;'].join('\n');
- const parsed={sentenceList:[['changeFigure','hero.png',{id:'hero'}],['setHandheld','{"enabled":false}',{}],
+ const parsed={sentenceList:[['changeFigure','hero.png',{id:'hero',walk:3,hairColor:'off',irisColor:'inherit'}],['setHandheld','{"enabled":false}',{}],
   ['changeFigure','',{id:'hero',walk:'off',next:true}],['say','still on stage',{speaker:'hero',figureId:'hero'}]]
   .map(([commandRaw,content,args],line)=>({commandRaw,content,args:Object.entries(args).map(([key,value])=>({key,value})),startLine:line,endLine:line}))};
  const {rows}=box.WebVideoTimelineCore.derive('games/demo/game/scene/start.txt',script,parsed,{});
  assert.deepEqual(Array.from(rows,row=>row.kind),['figure','event','event','dialogue']);
  assert.equal(rows[1].title,'晃动镜头');assert.equal(rows[1].parts[0].items[0],'关闭');
- assert.equal(rows[2].title,'走路起伏 · hero');assert.equal(rows[2].parts[0].items[0],'停止');
+ assert.equal(rows[0].parts.length,1);
+ assert.equal(rows[2].title,'立绘调整 · hero');assert.equal(rows[2].updateOnly,true);assert.equal(rows[2].parts.length,1);
  assert.equal(rows[2].parentId,rows[3].id);assert.equal(rows[3].speakerSourceType,'id');
  const clear=box.WebVideoTimelineCore.derive('games/demo/game/scene/start.txt',script.replace('changeFigure: ','changeFigure:none '),parsed,{});
  assert.match(clear.rows[2].title,/人物离场/);

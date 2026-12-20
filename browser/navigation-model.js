@@ -90,15 +90,12 @@
    }else if(command==='changeFigure'){
     const clear=args.clear===true||(typeof args.clear==='number'&&args.clear!==0)||(typeof args.clear==='string'&&args.clear.trim().toLowerCase()==='true');
     const position=positions.find(p=>args[p]===true)||'center',id=String(args.id??'')||'fig-'+position,gone=!content||content==='none'||clear;
-    const colors=[['hairColor','发色'],['irisColor','瞳色']].filter(([key])=>own(args,key)).map(([key,label])=>part(label,[args[key]==='off'?'恢复原色':args[key]==='inherit'?'沿用':fmt(args[key])]));
-    const walking=own(args,'walk')&&part('走路起伏 · '+figureLabel(args,id),[args.walk==='off'?'停止':args.walk==='inherit'?'沿用':fmt(args.walk)]);
     let old=figures.get(id);if(!old||old.file!==content)old=[...figures.values()].find(item=>item.file===content&&item.position===position);
     row.target=id;
-    if(!content&&root.WebGALProjectEngine?.figureUpdateOnly?.(row.source,sentence.args||[])){row.updateOnly=true;row.kind='event';row.title=walking?.title||(colors.length?'立绘颜色 · ':'立绘调整 · ')+figureLabel(args,id);row.parts=[walking,...colors].filter(Boolean);if(!row.parts.length)row.parts=[part(row.title)];row.attachRule='figure';}
+    if(!content&&root.WebGALProjectEngine?.figureUpdateOnly?.(row.source,sentence.args||[])){row.updateOnly=true;row.kind='event';row.title='立绘调整 · '+figureLabel(args,id);row.parts=[part(row.title)];row.attachRule='figure';}
     else if(gone){row.kind='figure';row.main=true;row.title='人物离场 · '+figureLabel(args,id);row.parts=[part(row.title)];figures.delete(id);effects.delete(id);}
     else if(!old||old.file!==content){old=null;const priorEffects=effects.get(id)||defaults;const more=moreParts(args,null);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});effects.set(id,{...defaults,...flatten(parse(args.transform))});row.kind='figure';row.main=true;row.figureEntering=true;if(own(args,'transform'))row.embeddedEffects=effectParts(row,args.transform,null,defaults,priorEffects).parts;row.title='人物登场 · '+figureLabel(args,id)+' · '+content;row.parts=[part(row.title)];}
-    else {const more=moreParts(args,old.more);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});row.kind='event';row.title='立绘调整';row.parts=more.parts;row.attachRule='figure';if(!row.parts.length&&!walking&&!colors.length)continue;}
-    if(!gone){if(walking)row.parts.push(walking);row.parts.push(...colors);}
+    else {const more=moreParts(args,old.more);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});row.kind='event';row.title='立绘调整';row.parts=more.parts;row.attachRule='figure';if(!row.parts.length)continue;}
    }else if(command==='setHandheld'||command==='setWind'){
     const value=parse(content),config=typeof value==='string'?parse(value):value;
     row.kind='event';row.main=true;row.special=true;row.title=command==='setWind'?'风场动效':'晃动镜头';
