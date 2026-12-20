@@ -291,7 +291,7 @@ const holder=(line)=>({command:99,commandRaw:'comment',content:'',args:[],startL
   assert.equal(transform.forwardGroup,1);
   const keepWindow=plan.replayWindows.find(w=>w.command==='setTransform');
   assert.equal(keepWindow.endMs,5000);
-  assert.equal(keepWindow.dormantRestorable,true);
+  assert.equal(keepWindow.rootReplay,true);
   assert.equal(keepWindow.noCut,false);
 }
 

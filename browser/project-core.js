@@ -144,17 +144,18 @@
   const issues=[],states=new Map(),declared=new Set(),runs=new Map(),rowDetails=new Map();
   const issue=(row,code,message)=>issues.push({line:row.startLine,rowId:row.id,code,message});
   for(const s of model.statements){
-   if(s.command==='changeFigure'){
+   if(s.command==='changeFigure'&&!s.updateOnly){
     const implicit='fig-'+(positions.find(p=>s.args[p]===true)||'center'),id=String(s.args.id||implicit);
     if(s.content==='none'||s.content===''||s.args.clear===true){states.delete(id);declared.delete(id);runs.delete(id);}else{declared.add(id);const previous=states.get(id),state=previous?.file===s.content?{...previous}:{file:s.content};if(previous?.file!==s.content)runs.delete(id);if(s.args.motion!==undefined)state.motion=String(s.args.motion);if(s.args.expression!==undefined)state.expression=String(s.args.expression);states.set(id,state);}
    }
    if(s.command==='say'){
     const id=String(s.args.figureId||(positions.find(p=>s.args[p]===true)?'fig-'+positions.find(p=>s.args[p]===true):''));
-    if(s.args.figureId&&!declared.has(id)){
-     const speakers=root.WebGALProjectEngine?.getSnapshot?.()?id.split('+'):[id];
-     for(const key of new Set(speakers))if(!declared.has(key))issue(s,'figure-not-seen','本场景此前未见 ID '+key+'，请核对是否由调用场景建立');
+    const members=root.WebVideoTimelineCore.speakerGroupIds(id);
+    if(s.args.figureId){
+     const speakers=members??[id];
+     if(!speakers.length||!speakers.every(key=>declared.has(key)))issue(s,'figure-not-seen','本场景此前未见 ID '+id+'，请核对是否由调用场景建立');
     }
-    const state=states.get(id);if(state){rowDetails.set(s.id,{...state});if(state.expression&&state.motion){const old=runs.get(id),n=old?.expression===state.expression&&old?.motion===state.motion?old.count+1:1;runs.set(id,{expression:state.expression,motion:state.motion,count:n});if(n===3)issue(s,'repeated-performance','连续 3 句的表情、动作均相同：'+state.expression+' / '+state.motion);}else runs.delete(id);}
+    const state=members?null:states.get(id);if(state){rowDetails.set(s.id,{...state});if(state.expression&&state.motion){const old=runs.get(id),n=old?.expression===state.expression&&old?.motion===state.motion?old.count+1:1;runs.set(id,{expression:state.expression,motion:state.motion,count:n});if(n===3)issue(s,'repeated-performance','连续 3 句的表情、动作均相同：'+state.expression+' / '+state.motion);}else runs.delete(id);}
    }
   }
   const marks=project.markers.filter(mark=>mark.path===model.path);

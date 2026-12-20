@@ -374,43 +374,27 @@ globalThis.__exportPrefixSentenceTarget=(parsed,physicalLines)=>{
 
 // The renderer advances in frame order. Only overlapping clips can contribute
 // to a mouth sample, but inactive targets still need a zero to close the mouth.
-globalThis.__exportCreateLipSampler=(envelopes,resolveTargets)=>{
- const initialTargets=new Map();
- for(const {target} of envelopes){
-  if(target&&(!resolveTargets||!target.includes('+'))&&!initialTargets.has(target))initialTargets.set(target,initialTargets.size);
- }
- const targets=new Map(initialTargets);
- // The audio keeps its precise timestamp. Target selection must wait for the rounded stage event.
- const start=clip=>resolveTargets&&Number.isInteger(clip.sourceIndex)?Math.max(clip.atMs,Math.round(clip.atMs)-.01):clip.atMs;
- const clips=envelopes.filter(clip=>clip.target&&Number(clip.atMs)<Number(clip.endMs)).sort((a,b)=>start(a)-start(b));
+globalThis.__exportCreateLipSampler=envelopes=>{
+ const targets=new Map();
+ for(const clip of envelopes)if(clip.target&&!targets.has(clip.target))targets.set(clip.target,targets.size);
+ const clips=envelopes.filter(clip=>clip.target&&Number(clip.atMs)<Number(clip.endMs)).sort((a,b)=>a.atMs-b.atMs);
  const active=[];
  let next=0,previous=-Infinity;
  return t=>{
-  if(t<previous){
-   next=0;active.length=0;targets.clear();
-   for(const [target,index] of initialTargets)targets.set(target,index);
-  }
+  if(t<previous){next=0;active.length=0;}
   previous=t;
-  while(next<clips.length&&start(clips[next])<=t){
+  while(next<clips.length&&clips[next].atMs<=t){
    const clip=clips[next++];
-   if(t<clip.endMs){
-    const ids=resolveTargets&&clip.target.includes('+')?resolveTargets(clip):[clip.target];
-    for(const id of ids)if(!targets.has(id))targets.set(id,targets.size);
-    active.push({clip,ids});
-   }
+   if(t<clip.endMs)active.push(clip);
   }
   const lips=Array.from(targets.keys(),target=>({target,active:false,value:0}));
   let kept=0;
-  for(const entry of active){
-   const {clip,ids}=entry;
+  for(const clip of active){
    if(t>=clip.endMs)continue;
-   active[kept++]=entry;
-   const value=Math.min(1,(clip.values[Math.floor((t-clip.atMs)/20)]||0)/clip.peak);
-   for(const id of ids){
-    const lip=lips[targets.get(id)];
-    lip.active=true;
-    lip.value=Math.max(lip.value,value);
-   }
+   active[kept++]=clip;
+   const lip=lips[targets.get(clip.target)];
+   lip.active=true;
+   lip.value=Math.max(lip.value,Math.min(1,(clip.values[Math.floor((t-clip.atMs)/20)]||0)/clip.peak));
   }
   active.length=kept;
   return lips;
@@ -730,29 +714,11 @@ globalThis.__installNativeRendering=({events,envelopes,fps,firstSimulationFrame=
     return rows;
   };
 
-  const speechTargetsByEvent=new Map(),resolveSpeechTargets=__wgProbe.resolveSpeechFigureIds;
   pc.arrangeNewPerform=function(perform,script,...rest){
     const current=globalThis.__exportCurrentEvent,command=script.command===0?'say':script.commandRaw;
-    // The native parser also accepts a bare audio filename as the vocal argument.
-    // That perform must not write a second mouth animation over the offline envelope.
-    if(resolveSpeechTargets&&perform.performName==='vocal-play'){
-      const target=current?.voiceControlled?current.mouthTarget:globalThis.__exportPrefixRestore?script.args?.find(arg=>arg.key==='figureId')?.value:null;
-      if(typeof target==='string'&&target.includes('+'))return;
-    }
     if(globalThis.__exportControlledSpeech&&script.command===0)perform.startFunction=()=>{};
     if(script.command===0&&current?.command==='say'&&Number.isFinite(Number(current.plannedDurationMs)))perform.duration=Math.max(0,Number(current.plannedDurationMs));
     if(script.command===0){
-      if(resolveSpeechTargets&&current?.command==='say'){
-        const start=perform.startFunction;
-        // Like the engine's speech perform, resolve against the committed stage.
-        perform.startFunction=()=>{
-          const target=current.mouthTarget;
-          const targets=target?.includes('+')?resolveSpeechTargets(target):target;
-          if(Array.isArray(targets)&&current.voiceControlled)speechTargetsByEvent.set(current.sourceIndex,targets);
-          globalThis.__exportSetSpeechMode(targets,current.voiceControlled);
-          return start?.();
-        };
-      }
       const ownerToken=(globalThis.__exportSayTokenCounter=(globalThis.__exportSayTokenCounter||0)+1),stop=perform.stopFunction;
       globalThis.__exportActiveSayToken=ownerToken;
       perform.stopFunction=()=>{
@@ -784,7 +750,7 @@ globalThis.__installNativeRendering=({events,envelopes,fps,firstSimulationFrame=
     if(['say','setTextbox','filmMode'].includes(e.command))globalThis.__exportBeginDialogueTransition();
     if(e.command==='say'){
       if(globalThis.__gpuDomState){globalThis.__gpuDomState.textSettled=false;globalThis.__gpuDomState.settledMaskPrepared=false;}
-      if(!resolveSpeechTargets)globalThis.__exportSetSpeechMode(e.mouthTarget,e.voiceControlled);
+      globalThis.__exportSetSpeechMode(e.mouthTarget,e.voiceControlled);
     }
     globalThis.__exportCurrentEvent=e;
     globalThis.__exportControlledSpeech=e.voiceControlled;
@@ -855,7 +821,7 @@ globalThis.__stepExportFrame=async({t,elapsed,batch,lips})=>{
   if(batch.some(e=>e.loads)){await __exportWaitForStageAssets();await bindLive2DDeterminism();live2dBindingPending=false;}
   for(const a of document.getAnimations()){if(!__exportAnimations.has(a)){__exportAnimations.set(a,t);a.pause();}a.currentTime=Math.max(0,t-__exportAnimations.get(a));}
   const p=__wgProbe.core.gameplay.pixiStage;
-  for(const l of lips??lipsAt(t))__exportApplyLip(l);
+  for(const l of lips)__exportApplyLip(l);
   await __exportMedia.sync(t);
   __exportRefreshMouth();
   __wgProbe.renderFigures?.();
@@ -1022,5 +988,5 @@ globalThis.__gpuDomApplyAnimations=()=>{const state=globalThis.__gpuDomState,p=_
 globalThis.__gpuDomRenderOnly=()=>{const state=globalThis.__gpuDomState,p=__wgProbe.core.gameplay.pixiStage,app=p.currentApp,r=app.renderer;try{if(r.background){r.background.alpha=0;if('color' in r.background)r.background.color=0;}}catch{}try{if('backgroundAlpha' in r)r.backgroundAlpha=0;}catch{}try{r.gl.clearColor(0,0,0,0);}catch{}const target=state?.container||(globalThis.__gpuDomEmpty||(globalThis.__gpuDomEmpty=new PIXI.Container())),parent=target.parent,index=parent?.getChildIndex?.(target)??-1,sx=target.scale?.x??1,sy=target.scale?.y??1,px=target.position?.x??0,py=target.position?.y??0;try{if(parent)parent.removeChild(target);target.scale?.set?.(1,1);target.position?.set?.(0,0);r.render(target,{clear:true});}finally{target.scale?.set?.(sx,sy);target.position?.set?.(px,py);if(parent){const at=Math.max(0,Math.min(index,parent.children.length));parent.addChildAt(target,at);}}return {active:!!state?.container,children:state?.container?.children?.length||0,alpha:!!r.gl.getContextAttributes()?.alpha,premultipliedAlpha:!!r.gl.getContextAttributes()?.premultipliedAlpha};};
 globalThis.__gpuReadbackPrepare=(width,height)=>{const p=__wgProbe.core.gameplay.pixiStage,gl=p.currentApp.renderer.gl,srcWidth=gl.drawingBufferWidth,srcHeight=gl.drawingBufferHeight;if(globalThis.__gpuReadbackState?.gl===gl&&globalThis.__gpuReadbackState.srcWidth===srcWidth&&globalThis.__gpuReadbackState.srcHeight===srcHeight&&globalThis.__gpuReadbackState.width===width&&globalThis.__gpuReadbackState.height===height)return globalThis.__gpuReadbackState.info;const old=globalThis.__gpuReadbackState;if(old?.gl===gl){try{old.texture&&gl.deleteTexture(old.texture);old.framebuffer&&gl.deleteFramebuffer(old.framebuffer);}catch{}}if(width===srcWidth&&height===srcHeight){const info={mode:'direct',sourceWidth:srcWidth,sourceHeight:srcHeight,width,height,bytes:width*height*4,webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,antialias:!!gl.getContextAttributes()?.antialias};globalThis.__gpuReadbackState={gl,srcWidth,srcHeight,width,height,texture:null,framebuffer:null,info};return info;}const webgl2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;if(!webgl2)throw new Error('Scaled GPU readback requires WebGL2');const oldFramebuffer=gl.getParameter(gl.FRAMEBUFFER_BINDING),oldTexture=gl.getParameter(gl.TEXTURE_BINDING_2D);const texture=gl.createTexture(),framebuffer=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);const status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);gl.bindFramebuffer(gl.FRAMEBUFFER,oldFramebuffer);gl.bindTexture(gl.TEXTURE_2D,oldTexture);if(status!==gl.FRAMEBUFFER_COMPLETE){gl.deleteFramebuffer(framebuffer);gl.deleteTexture(texture);throw new Error('GPU downscale framebuffer incomplete: 0x'+status.toString(16));}const info={mode:'webgl2-blit',sourceWidth:srcWidth,sourceHeight:srcHeight,width,height,bytes:width*height*4,webgl2:true,antialias:!!gl.getContextAttributes()?.antialias};globalThis.__gpuReadbackState={gl,srcWidth,srcHeight,width,height,texture,framebuffer,info};return info;};
 globalThis.__gpuReadbackShared=(width,height)=>{const p=__wgProbe.core.gameplay.pixiStage,gl=p.currentApp.renderer.gl,out=globalThis.__gpuSharedBytes;if(!out)throw new Error('GPU shared readback buffer is not ready');const info=globalThis.__gpuReadbackPrepare(width,height),bytes=info.bytes;if(out.byteLength<bytes)throw new Error('GPU shared readback buffer is too small');if(info.mode==='direct'){const fb=gl.getParameter(gl.FRAMEBUFFER_BINDING);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,out);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);return info;}const state=globalThis.__gpuReadbackState,oldRead=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),oldDraw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,state.framebuffer);gl.blitFramebuffer(0,0,info.sourceWidth,info.sourceHeight,0,0,width,height,gl.COLOR_BUFFER_BIT,gl.LINEAR);const error=gl.getError();if(error!==gl.NO_ERROR){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,oldRead);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,oldDraw);throw new Error('GPU downscale blit failed: 0x'+error.toString(16));}gl.bindFramebuffer(gl.READ_FRAMEBUFFER,state.framebuffer);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,out);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,oldRead);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,oldDraw);return info;};
-const lipsAt=__exportCreateLipSampler(envelopes,resolveSpeechTargets?clip=>speechTargetsByEvent.get(clip.sourceIndex)??resolveSpeechTargets(clip.target):null);
-let pos=0,last=firstSimulationFrame>0?(firstSimulationFrame-1)*1000/fps:0;globalThis.__webviewStep=async frame=>{globalThis.__exportCurrentFrame=frame;const t=frame*1000/fps,elapsed=Math.round(t)-Math.round(last);last=t;const batch=[];while(pos<events.length&&events[pos].atMs<=t+.01)batch.push(events[pos++]);await __stepExportFrame({t,elapsed,batch});return pos;};globalThis.__webviewWarmupStep=async frame=>{const value=await globalThis.__webviewStep(frame);__wgProbe.core.gameplay.pixiStage.currentApp.render();return value;};};
+const lipsAt=__exportCreateLipSampler(envelopes);
+let pos=0,last=firstSimulationFrame>0?(firstSimulationFrame-1)*1000/fps:0;globalThis.__webviewStep=async frame=>{globalThis.__exportCurrentFrame=frame;const t=frame*1000/fps,elapsed=Math.round(t)-Math.round(last);last=t;const batch=[];while(pos<events.length&&events[pos].atMs<=t+.01)batch.push(events[pos++]);const lips=lipsAt(t);await __stepExportFrame({t,elapsed,batch,lips});return pos;};globalThis.__webviewWarmupStep=async frame=>{const value=await globalThis.__webviewStep(frame);__wgProbe.core.gameplay.pixiStage.currentApp.render();return value;};};

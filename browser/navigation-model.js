@@ -42,7 +42,8 @@
    if(hasId||idMode){
     if(flags.length||!hasId||!['string','number'].includes(typeof args.figureId))return invalid();
     const id=String(args.figureId);if(!id.trim()||id!==id.trim())return invalid();
-    const speakers=!figures.has(id)&&root.WebGALProjectEngine?.getSnapshot?.()?id.split('+'):[id];
+    const speakers=root.WebVideoTimelineCore.speakerGroupIds(id)??[id];
+    if(!speakers.length)return invalid();
     if(!speakers.every(key=>figures.has(key)))return invalid();
     return {label:speakers.map(idLabel).join('+'),invalid:false,type:'id'};
    }
@@ -93,7 +94,7 @@
     const walking=own(args,'walk')&&part('走路起伏 · '+figureLabel(args,id),[args.walk==='off'?'停止':args.walk==='inherit'?'沿用':fmt(args.walk)]);
     let old=figures.get(id);if(!old||old.file!==content)old=[...figures.values()].find(item=>item.file===content&&item.position===position);
     row.target=id;
-    if((walking||colors.length)&&!content&&!clear){row.kind='event';row.title=walking?.title||'立绘颜色 · '+figureLabel(args,id);row.parts=[walking,...colors].filter(Boolean);row.attachRule='figure';}
+    if(!content&&root.WebGALProjectEngine?.figureUpdateOnly?.(row.source,sentence.args||[])){row.updateOnly=true;row.kind='event';row.title=walking?.title||(colors.length?'立绘颜色 · ':'立绘调整 · ')+figureLabel(args,id);row.parts=[walking,...colors].filter(Boolean);if(!row.parts.length)row.parts=[part(row.title)];row.attachRule='figure';}
     else if(gone){row.kind='figure';row.main=true;row.title='人物离场 · '+figureLabel(args,id);row.parts=[part(row.title)];figures.delete(id);effects.delete(id);}
     else if(!old||old.file!==content){old=null;const priorEffects=effects.get(id)||defaults;const more=moreParts(args,null);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});effects.set(id,{...defaults,...flatten(parse(args.transform))});row.kind='figure';row.main=true;row.figureEntering=true;if(own(args,'transform'))row.embeddedEffects=effectParts(row,args.transform,null,defaults,priorEffects).parts;row.title='人物登场 · '+figureLabel(args,id)+' · '+content;row.parts=[part(row.title)];}
     else {const more=moreParts(args,old.more);figures.set(id,{file:content,position,more:more.state,motion:own(args,'motion')?String(args.motion):old?.motion,expression:own(args,'expression')?String(args.expression):old?.expression});row.kind='event';row.title='立绘调整';row.parts=more.parts;row.attachRule='figure';if(!row.parts.length&&!walking&&!colors.length)continue;}

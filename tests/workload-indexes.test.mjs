@@ -62,7 +62,16 @@ test('a cut during a camera move can replay from the beginning of the move',()=>
  assert.equal(window.startMs,50);
  assert.equal(window.endMs,1050);
  assert.equal(window.rootReplay,false);
- assert.equal(window.dormantRestorable,true);
+});
+
+test('camera rehearsal timing comes from execution even with authored points and no targets',()=>{
+ const content='{"action":"move","points":[{"duration":500}]}';
+ const script=`setCamera:${content};\n下一句;`;
+ const parsed={sentenceList:[{command:9002,commandRaw:'setCamera',content,args:[]},
+  {command:0,commandRaw:'say',content:'下一句',args:[]}]};
+ const input={script,parsed,root:'C:/fixture',animations:{},media:{},fps:30};
+ assert.equal(context.__buildNativeWorkload(input).events[1].atMs,0);
+ assert.equal(context.__buildNativeWorkload({...input,timing:{lineTimes:[0,230],durationSeconds:3}}).events[1].atMs,230);
 });
 
 test('a looping light supplies replay history until it is replaced',()=>{
@@ -101,20 +110,21 @@ test('a held light only needs replay during its fade and finite animation',()=>{
 });
 
 test('handheld snippets keep measured phase and preserve native args across JSON forms',()=>{
- const config={enabled:false,fade:820,note:'brace } and quote " ;',__at:1};
+ const config={enabled:false,fade:820,note:'brace } and quote " ;',extension:{__at:7},__at:{old:[1,2]}};
  const multiline=JSON.stringify(config,null,2);
- const quoted=JSON.stringify(JSON.stringify({strength:38,period:5.5}));
+ const quoted=JSON.stringify('{ "strength": 3.8e1, "period": 5.5, "\\u005f_at": 7 }');
+ const multilineEnd=multiline.split('\n').length-1;
  const plan=context.__buildNativeWorkload({
   script:`  setHandheld : ${multiline} -next; inline comment\nsetHandheld:${quoted};\nsetHandheld:{};`,
   parsed:{sentenceList:[
-   {command:9011,commandRaw:'setHandheld',content:multiline,startLine:0,endLine:5,args:[{key:'next',value:true}]},
-   {command:9011,commandRaw:'setHandheld',content:quoted,startLine:6,endLine:6,args:[]},
-   {command:9011,commandRaw:'setHandheld',content:'{}',startLine:7,endLine:7,args:[]},
+   {command:9011,commandRaw:'setHandheld',content:multiline,startLine:0,endLine:multilineEnd,args:[{key:'next',value:true}]},
+   {command:9011,commandRaw:'setHandheld',content:quoted,startLine:multilineEnd+1,endLine:multilineEnd+1,args:[]},
+   {command:9011,commandRaw:'setHandheld',content:'{}',startLine:multilineEnd+2,endLine:multilineEnd+2,args:[]},
   ]},root:'C:/fixture',animations:{},media:{},fps:60,timing:{lineTimes:[125.6,658.5,1024],durationSeconds:2},
  });
  assert.deepEqual(Array.from(plan.events,event=>[event.atMs,event.script,event.loads]),[
-  [126,`  setHandheld : ${JSON.stringify({...config,__at:126})} -next; inline comment`,false],
-  [659,'setHandheld:{"strength":38,"period":5.5,"__at":659};',false],
+  [126,`  setHandheld : ${JSON.stringify({...config,__at:126},null,2)} -next; inline comment`,false],
+  [659,'setHandheld:{ "strength": 3.8e1, "period": 5.5, "\\u005f_at": 659 };',false],
   [1024,'setHandheld:{"__at":1024};',false],
  ]);
 });
@@ -122,7 +132,7 @@ test('handheld snippets keep measured phase and preserve native args across JSON
 test('walk-only updates retain figure identity, phase, and duration until the normal clear',()=>{
  const script=[
   'changeFigure:hero.json -id=hero -walk=6,2.4,1,-2; initial walk',
-  'changeFigure: -id=hero -walk =12,1.5 -walkAt=1; update walk',
+  'changeFigure: -id=hero -walkAt=1 -walk =12,1.5; update walk',
   'changeFigure: -id=hero -walk=off; stop walking',
   'changeFigure:none -id=hero -clear -walk=off;',
  ].join('\n');
@@ -137,10 +147,10 @@ test('walk-only updates retain figure identity, phase, and duration until the no
  vm.runInContext(fs.readFileSync(new URL('../browser/workload.js',import.meta.url),'utf8'),walkingRuntime);
  const plan=walkingRuntime.__buildNativeWorkload({...input,timing:{lineTimes:[50,125.6,600,950],durationSeconds:2}});
  assert.deepEqual(Array.from(plan.events,event=>[event.atMs,event.script,event.loads]),[
-  [50,'changeFigure:hero.json -walkAt=50 -id=hero -walk=6,2.4,1,-2; initial walk',true],
-  [126,'changeFigure: -walkAt=126 -id=hero -walk =12,1.5 -walkAt=1; update walk',false],
-  [600,'changeFigure: -walkAt=600 -id=hero -walk=off; stop walking',false],
-  [950,'changeFigure:none -walkAt=950 -id=hero -clear -walk=off;',true],
+  [50,'changeFigure:hero.json -id=hero -walkAt=50 -walk=6,2.4,1,-2; initial walk',true],
+  [126,'changeFigure: -id=hero -walkAt=126 -walk =12,1.5; update walk',false],
+  [600,script.split('\n')[2],false],
+  [950,script.split('\n')[3],true],
  ]);
  assert.deepEqual(Array.from(plan.live2dLifetimes,life=>[life.target,life.startMs,life.endMs]),[['hero',50,950]]);
  assert.deepEqual(Array.from(plan.replayWindows.filter(window=>window.command==='changeFigure-exit'),window=>window.triggerMs),[950]);
@@ -148,6 +158,11 @@ test('walk-only updates retain figure identity, phase, and duration until the no
  const legacy=context.__buildNativeWorkload(input);
  assert.equal(legacy.events[1].script,script.split('\n')[1]);
  assert.equal(legacy.events[1].loads,true);
+ walkingRuntime.__wgProbe={adapter:{id:'lovelive'}};
+ const loveLive=walkingRuntime.__buildNativeWorkload({...input,timing:{lineTimes:[50,125.6,600,950],durationSeconds:2}});
+ assert.equal(loveLive.events[1].script,script.split('\n')[1]);
+ assert.equal(loveLive.events[1].loads,true);
+ assert.deepEqual(Array.from(loveLive.live2dLifetimes,life=>[life.target,life.startMs,life.endMs]),[['hero',50,126]]);
 });
 
 test('wind and palette retain authored start times without replacing the active figure',()=>{
@@ -174,19 +189,23 @@ test('wind and palette retain authored start times without replacing the active 
  const plan=runtime.__buildNativeWorkload({script,parsed,root:'C:/fixture',animations:{},media:{},fps:30,
   timing:{lineTimes:[0,300,440,680,1800],durationSeconds:2}});
  assert.deepEqual(Array.from(plan.events,event=>event.loads),[true,false,false,false,true]);
- assert.equal(plan.events[1].script,'setWind:{"strength":80,"fade":600,"__at":300} -next;');
+ assert.equal(plan.events[1].script,'setWind:{"__at":300,"strength":80,"fade":600} -next;');
  assert.match(plan.events[2].script,/ -colorAt=440 /);
+ assert.equal(plan.events[3].script,script.split('\n')[3]);
  assert.deepEqual(Array.from(plan.live2dLifetimes,life=>[life.startMs,life.endMs]),[[0,1800]]);
 });
 
 test('restoring a custom pose uses the original simulation time when the engine supports it',()=>{
- const script='changeFigure:hero.json -id=hero -bfxPose={"p":{},"d":{},"ms":600};';
- const parsed={sentenceList:[{command:2,commandRaw:'changeFigure',content:'hero.json',startLine:0,endLine:0,
-  args:[{key:'id',value:'hero'},{key:'bfxPose',value:'{"p":{},"d":{},"ms":600}'}]}]};
- const runtime=vm.createContext({BeifengSceneMotionPreview:{}});
+ const timed=encodeURIComponent('{"p":{},"d":{},"ms":600}'),instant='{"p":{},"d":{}}';
+ const script=[`changeFigure:hero.json -id=hero -poseAt = 1 -bfxPose=${timed};`,
+  'changeFigure:hero.json -id=hero -bfxPose=off;',`changeFigure:hero.json -id=hero -bfxPose=${instant};`,
+  `changeFigure: -id=hero -bfxPose=${timed};`].join('\n');
+ const parsed={sentenceList:[timed,'off',instant,timed].map((value,i)=>({command:2,commandRaw:'changeFigure',content:i===3?'':'hero.json',startLine:i,endLine:i,
+  args:[{key:'id',value:'hero'},{key:'bfxPose',value}]}))};
+ const runtime=vm.createContext({BeifengSceneMotionPreview:{poseData(){}}});
  vm.runInContext(fs.readFileSync(new URL('../browser/workload.js',import.meta.url),'utf8'),runtime);
- const input={script,parsed,root:'C:/fixture',animations:{},media:{},fps:30,timing:{lineTimes:[420],durationSeconds:2}};
- assert.equal(runtime.__buildNativeWorkload(input).events[0].script,script);
- runtime.BeifengSceneMotionPreview.poseData=()=>null;
- assert.equal(runtime.__buildNativeWorkload(input).events[0].script,script.replace(' -id',' -poseAt=420 -id'));
+ const input={script,parsed,root:'C:/fixture',animations:{},media:{},fps:30,timing:{lineTimes:[420,450,480,490],durationSeconds:2}};
+ assert.deepEqual(Array.from(runtime.__buildNativeWorkload(input).events,event=>event.script),script.split('\n'));
+ runtime.__wgProbe={adapter:{id:'lovelive'}};
+ assert.deepEqual(Array.from(runtime.__buildNativeWorkload(input).events,event=>event.script),script.replace('-poseAt = 1','-poseAt = 420').split('\n'));
 });

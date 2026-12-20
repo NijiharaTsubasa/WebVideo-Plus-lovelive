@@ -7,15 +7,11 @@ function WebVideoChangeSceneTopbarButton(){const h=reactExports.createElement,it
 function WebVideoAddSentenceDialog(props){
  const R=reactExports,h=R.createElement,[query,setQuery]=R.useState(''),[gamePage,setGamePage]=R.useState(!!props.gameOnly),[presetPage,setPresetPage]=R.useState(false);
  R.useEffect(()=>{if(props.open){setQuery('');setGamePage(!!props.gameOnly);setPresetPage(false);}},[props.open]);
- const engine=window.WebGALProjectEngine,extended=R.useSyncExternalStore(engine?.subscribe??(()=>()=>{}),engine?.getSnapshot??(()=>true));
- const c=commandType,camera=sentenceEditorConfig.find(item=>item.initialText()?.startsWith('setCamera:'))?.type,
-  handheld=sentenceEditorConfig.find(item=>item.initialText()?.startsWith('setHandheld:'))?.type,
-  wind=sentenceEditorConfig.find(item=>item.initialText()?.startsWith('setWind:'))?.type,
-  lighting=sentenceEditorConfig.find(item=>item.initialText()?.startsWith('setLighting:'))?.type,
-  shortcuts=props.figureShortcuts??[],
-  available=extended?sentenceEditorConfig:sentenceEditorConfig.filter(item=>item.type!==camera&&item.type!==handheld&&item.type!==wind&&item.type!==lighting),groups=[
+ const engine=window.WebGALProjectEngine,extended=R.useSyncExternalStore(engine?.subscribe??(()=>()=>{}),engine?.getSnapshot??(()=>false));
+ const c=commandType,stage=engine?.stageCommandTypes??[],shortcuts=props.figureShortcuts??[],
+  available=extended?sentenceEditorConfig:sentenceEditorConfig.filter(item=>!stage.includes(item.type)),groups=[
   ['常规演出',[c.say,c.changeBg,c.changeFigure,...shortcuts.map(item=>item.type),c.video,c.playEffect],false],
-  ['舞台对象控制',[camera,handheld,wind,lighting,c.setAnimation,c.setComplexAnimation,c.setTransform,c.setTempAnimation,c.setTransition,c.pixi,c.pixiInit,c.intro,c.miniAvatar,c.setTextbox,c.filmMode],false],
+  ['舞台对象控制',[...stage,c.setAnimation,c.setComplexAnimation,c.setTransform,c.setTempAnimation,c.setTransition,c.pixi,c.pixiInit,c.intro,c.miniAvatar,c.setTextbox,c.filmMode],false],
   ['场景与分支',[c.callScene,c.changeScene,c.choose,c.label,c.jumpLabel,c.return],true],
   ['鉴赏',[c.unlockCg,c.unlockBgm],true],
   ['游戏控制',[c.bgm,c.getUserInput,c.setVar,c.showVars,c.wait,c.applyStyle,c.callSteam,c.end],true]
