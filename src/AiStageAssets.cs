@@ -24,6 +24,7 @@ namespace NativeVideo {
     var label=integrated?identity:bodies[0];
     string description=J.S(identity,"description");
     string group=J.S(identity,"group");
+    if(!integrated&&(group==""||group!=J.S(label,"group")||!Equals(J.Get(identity,"renderProfile"),J.Get(label,"renderProfile"))))continue;
     string[] characterNames;
     if(group=="garupa"||group=="garupa-michelle"){
      characterNames=Regex.Matches(description,@"[（(]([^（）()]+)[）)]").Cast<Match>().Select(m=>m.Groups[1].Value).ToArray();
