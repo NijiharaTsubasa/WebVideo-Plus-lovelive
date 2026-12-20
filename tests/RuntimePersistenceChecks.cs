@@ -31,9 +31,12 @@ public static class RuntimePersistenceChecks {
   Put(mapping,J.Text(J.O("schemaVersion",1,"rows",new[]{J.O("names","测试角色","id","changed")})));
   var frozenCopy=J.Parse(J.Text(frozen));
 
-  Func<string,string,object> component=(role,description)=>J.O("type","model","role",role,"description",description);
+  Func<string,string,object> component=(role,description)=>J.O("type","model","role",role,"group","llas","description",description);
   Put(Path.Combine(models,"selected/valid/config.json"),J.Text(J.O("components",new[]{component("integrated","测试角色")})));
   Put(Path.Combine(models,"unclassified/costume/config.json"),J.Text(J.O("components",new[]{component("head","上原 步梦"),component("body","冬季制服")})));
+  Put(Path.Combine(models,"ayumu/other/config.json"),J.Text(J.O("components",new[]{component("integrated","其他人")})));
+  Put(Path.Combine(models,"ayumu/mismatch/config.json"),J.Text(J.O("components",new[]{component("head","上原 步梦"),J.O("type","model","role","body","group","garupa")})));
+  Put(Path.Combine(models,"ayumu/profile/config.json"),J.Text(J.O("components",new[]{component("head","上原 步梦"),J.O("type","model","role","body","group","llas","renderProfile","other")})));
   Put(Path.Combine(models,"ayumu/only-head/config.json"),J.Text(J.O("components",new[]{component("head","步梦")})));
   Put(Path.Combine(models,"ayumu/multiple-bodies/config.json"),J.Text(J.O("components",new[]{component("head","步梦"),component("body","甲"),component("body","乙")})));
   Put(Path.Combine(figures,"ayumu/static.webp"),"image");

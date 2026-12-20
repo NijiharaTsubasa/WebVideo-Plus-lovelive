@@ -11,7 +11,6 @@ namespace NativeVideo {
   sealed class StageModel {
    public string Path, Description;
    public string[] CharacterNames;
-   public bool IsYohaneBoss;
   }
   IEnumerable<StageModel> StageModels(string root){
    foreach(var file in StageFiles(root).Where(p=>Path.GetFileName(p).Equals("config.json",StringComparison.OrdinalIgnoreCase))){
@@ -37,7 +36,6 @@ namespace NativeVideo {
      Path=file.Substring(root.Length+1).Replace('\\','/'),
      Description=J.S(label,"description",description),
      CharacterNames=characterNames,
-     IsYohaneBoss=group=="yohane"&&description.StartsWith("暗夜恶魔 ",StringComparison.Ordinal),
     };
    }
   }
@@ -64,8 +62,7 @@ namespace NativeVideo {
     if(loveLive&&candidates.Length==0){
      if(models==null)models=StageModels(Path.Combine(root,"game","3d","figure")).ToArray();
      var normalized=new HashSet<string>(aliases.Select(StageCharacterName).Where(alias=>alias.Length>0),StringComparer.OrdinalIgnoreCase);
-     var selected=models.Where(model=>model.CharacterNames.Any(value=>normalized.Contains(StageCharacterName(value)))
-      ||(!model.IsYohaneBoss&&aliases.Any(alias=>ActorPath(model.Path,alias)))).ToArray();
+     var selected=models.Where(model=>model.CharacterNames.Any(value=>normalized.Contains(StageCharacterName(value)))).ToArray();
      actor["figures"]=selected.Select(model=>model.Path).ToArray();
      actor["figureDescriptions"]=selected.Where(model=>model.Description!="").ToDictionary(model=>model.Path,model=>(object)model.Description);
     }
