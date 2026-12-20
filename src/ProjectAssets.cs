@@ -25,7 +25,7 @@ namespace NativeVideo {
    SharedAssets.NoLinks(Project,file);
    if(!File.Exists(file))throw new FileNotFoundException("找不到 3D 资源",file);
    checkedFiles.Add(file);
-   copies[Files.Under(Root,file.Substring(Project.TrimEnd('\\','/').Length+1))]=file;
+   SetAssetCopy(Files.Under(Root,file.Substring(Project.TrimEnd('\\','/').Length+1)),file);
   }
 
   void CopyGltfTree(string folder){
@@ -185,7 +185,7 @@ namespace NativeVideo {
      if(previous!=null&&!string.Equals(previous,file,StringComparison.OrdinalIgnoreCase)&&Files.Hash(previous)!=hash)
       throw new IOException("共享模型依赖与工程中的文件重名："+relative);
      sharedScanHashes[file]=hash;
-     copies[destination]=file;
+     SetAssetCopy(destination,file);
     }
    }catch(Exception e){Add("unsupported",0,reference,"无法收集共享 3D 模型："+e.Message);}
   }
@@ -220,7 +220,7 @@ namespace NativeVideo {
   public string Resolve(string kind,string name){name=PhysicalName(Clean(kind,name));if(AmbiguousWindowsPath(name))return null;string local=LocalFile(kind,name);if(local!=null)return local;if(Shared!=null&&name.StartsWith(SharedAssets.Prefix,StringComparison.Ordinal))return Shared.Resolve(kind,name);return null;}
   public static string Clean(string kind,string name){return Regex.Replace(name??"","^\\.?/?game/"+kind+"/","");}
   bool Allowed(string file){return Files.Within(Project,file)||Files.Within(Engine,file)||(Shared!=null&&Shared.Allowed(file));}
-  void Add(string kind,int line,string file,string message,object action=null){var key=J.Text(new[]{kind,file,message});object o;if(!issues.TryGetValue(key,out o)){o=J.O("kind",kind,"file",file,"message",message,"lines",new List<object>());issues[key]=o;}var lines=(List<object>)J.Get(o,"lines");if(line>0&&!lines.Contains(line))lines.Add(line);if(action!=null)actions.Add(action);}void AddWarning(string kind,int line,string file,string message,object action=null){var key=J.Text(new[]{kind,file,message});object o;if(!warnings.TryGetValue(key,out o)){o=J.O("kind",kind,"file",file,"message",message,"lines",new List<object>());warnings[key]=o;}var lines=(List<object>)J.Get(o,"lines");if(line>0&&!lines.Contains(line))lines.Add(line);if(action!=null)actions.Add(action);}static bool External(string value){return Regex.IsMatch(value??"",@"^(?:https?:)?//",RegexOptions.IgnoreCase);}static bool RuntimeVariable(string value){return Regex.IsMatch(value??"",@"(?<!\\)\{\s*(?![""\']|\{)[^{}\r\n]+\s*\}");}
+  void Add(string kind,int line,string file,string message,object action=null){modelScanEpoch++;var key=J.Text(new[]{kind,file,message});object o;if(!issues.TryGetValue(key,out o)){o=J.O("kind",kind,"file",file,"message",message,"lines",new List<object>());issues[key]=o;}var lines=(List<object>)J.Get(o,"lines");if(line>0&&!lines.Contains(line))lines.Add(line);if(action!=null)actions.Add(action);}void AddWarning(string kind,int line,string file,string message,object action=null){modelScanEpoch++;var key=J.Text(new[]{kind,file,message});object o;if(!warnings.TryGetValue(key,out o)){o=J.O("kind",kind,"file",file,"message",message,"lines",new List<object>());warnings[key]=o;}var lines=(List<object>)J.Get(o,"lines");if(line>0&&!lines.Contains(line))lines.Add(line);if(action!=null)actions.Add(action);}static bool External(string value){return Regex.IsMatch(value??"",@"^(?:https?:)?//",RegexOptions.IgnoreCase);}static bool RuntimeVariable(string value){return Regex.IsMatch(value??"",@"(?<!\\)\{\s*(?![""\']|\{)[^{}\r\n]+\s*\}");}
   void JsonChildren(object obj,string key,List<string> values){if(obj is string){if(Resource.IsMatch((string)obj)&&!key.Equals("name",StringComparison.OrdinalIgnoreCase))values.Add((string)obj);}else if(obj is Dictionary<string,object>){foreach(var kv in J.D(obj))JsonChildren(kv.Value,kv.Key,values);}else foreach(var v in J.A(obj))JsonChildren(v,key,values);}
   const string LegacyLibrary="live2d.min.js",ModernLibrary="live2dcubismcore.min.js";
   static bool FigureMayUseModel(string name){
@@ -247,13 +247,40 @@ namespace NativeVideo {
    else if(value is Dictionary<string,object>)foreach(var item in J.D(value))ModelChildren(item.Value,item.Key,paths);
    else foreach(var item in J.A(value))ModelChildren(item,key,paths);
   }
+  // Cache only complete, diagnostic-free roots. Dirty and cyclic walks retain the
+  // original line/action traversal so each affected statement is still reported.
+  readonly HashSet<Tuple<string,string,bool,string>> cleanModelRoots=new HashSet<Tuple<string,string,bool,string>>();
+  long modelScanEpoch;
+  HashSet<string> currentModelVisits;
+  void SetAssetCopy(string destination,string source){
+   string previous;if(copies.TryGetValue(destination,out previous)&&!string.Equals(previous,source,StringComparison.Ordinal)){cleanModelRoots.Clear();modelScanEpoch++;}
+   copies[destination]=source;
+  }
   void Inspect(string file,int line,string label,object action,string destination,HashSet<string> ancestry=null,bool modelReference=false,string sharedLibraryId=null){
+   if(line<=0||ancestry!=null||!modelReference||file==null){InspectCore(file,line,label,action,destination,ancestry,modelReference,sharedLibraryId);return;}
+   var root=Tuple.Create(file,destination,modelReference,sharedLibraryId);
+   if(cleanModelRoots.Contains(root))return;
+   long epoch=modelScanEpoch;
+   currentModelVisits=new HashSet<string>(visits.Comparer);
+   try{
+    InspectCore(file,line,label,action,destination,ancestry,modelReference,sharedLibraryId);
+    if(epoch==modelScanEpoch)cleanModelRoots.Add(root);
+   }finally{currentModelVisits=null;}
+  }
+  void InspectCore(string file,int line,string label,object action,string destination,HashSet<string> ancestry=null,bool modelReference=false,string sharedLibraryId=null){
    if(file==null||!File.Exists(file)){RequireModelLibraries(label,null,modelReference);Add("missing",line,label,"找不到资源文件",action);return;}
    if(!Allowed(file)){RequireModelLibraries(label,null,modelReference);Add("unsupported",line,label,"资源引用超出工程目录，请先导入工程");return;}
    if(Shared!=null&&Shared.Allowed(file)&&!sharedScanHashes.ContainsKey(file))sharedScanHashes[file]=Files.Hash(file);
    checkedFiles.Add(file);var key=file+"|"+line+"|"+J.Text(action)+"|"+modelReference;if(sharedScanHashes.ContainsKey(file))key+="|"+destination;
-   if(visits.Contains(key)||(ancestry!=null&&ancestry.Contains(file))){if(modelReference)RequireModelLibraries(file,null,true);return;}visits.Add(key);
-   if(destination!=null){if(!Files.Within(Root,destination))throw new IOException("资源副本路径无效");copies[destination]=file;}
+   bool cyclic=ancestry!=null&&ancestry.Contains(file);
+   if(cyclic||!visits.Add(key)){
+    // A repeated leaf in this same walk is covered; an older walk or cycle
+    // may have suppressed work we must not memoize as a complete closure.
+    if(cyclic||currentModelVisits==null||!currentModelVisits.Contains(key))modelScanEpoch++;
+    if(modelReference)RequireModelLibraries(file,null,true);return;
+   }
+   if(currentModelVisits!=null)currentModelVisits.Add(key);
+   if(destination!=null){if(!Files.Within(Root,destination))throw new IOException("资源副本路径无效");SetAssetCopy(destination,file);}
    var extension=Path.GetExtension(file).ToLowerInvariant();
    if(!new[]{".json",".jsonl",".wmdl"}.Contains(extension)){RequireModelLibraries(file,null,modelReference);return;}
    ModelDependencies dependencies;
@@ -356,7 +383,7 @@ namespace NativeVideo {
      if(!sharedScanHashes.ContainsKey(file))sharedScanHashes[file]=Files.Hash(file);
      if(File.Exists(destination)&&Files.Hash(destination)!=sharedScanHashes[file])
       throw new IOException("共享动作或表情与目标文件重名："+value);
-     copies[destination]=file;
+     SetAssetCopy(destination,file);
     }
     catch(Exception e){Add("missing",0,value,e.Message);}
     return;
@@ -414,6 +441,7 @@ namespace NativeVideo {
    return string.Join("\n",lines);
   }
   public object Scan(object parsed,bool ignoreStageBackground=false,bool timingOnly=false){
+   cleanModelRoots.Clear();
    collectLocalGltf=Adapter.IsLoveLive&&!timingOnly;
    bool dynamicGltf=false;
    Parsed=parsed;
@@ -506,7 +534,7 @@ namespace NativeVideo {
     sanitized[first]=Regex.Replace(logical,@"\s*\r?\n\s*"," ").Trim();
     for(int n=first+1;n<=last;n++)sanitized[n]="; 导出副本：多行参数续行已合并";
    }
-   var warningList=warnings.Values.ToArray();return J.O("schemaVersion",2,"complete",true,"totalLines",lines.Length,"checkedFiles",checkedFiles.Count,"issues",list,"warnings",warningList,"actions",unique,"canContinue",list.Length>0&&list.All(x=>J.S(x,"kind")=="missing"),"digest",Files.HashText(J.Text(J.O("script",Script,"issues",list,"warnings",warningList))),"sanitizedScript",string.Join("\n",sanitized));
+   var warningList=warnings.Values.ToArray();cleanModelRoots.Clear();return J.O("schemaVersion",2,"complete",true,"totalLines",lines.Length,"checkedFiles",checkedFiles.Count,"issues",list,"warnings",warningList,"actions",unique,"canContinue",list.Length>0&&list.All(x=>J.S(x,"kind")=="missing"),"digest",Files.HashText(J.Text(J.O("script",Script,"issues",list,"warnings",warningList))),"sanitizedScript",string.Join("\n",sanitized));
   }
 
   static string StripArgument(string line,string key){
