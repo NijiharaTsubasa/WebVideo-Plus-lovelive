@@ -18,6 +18,8 @@ globalThis.__exportFindChainedWaitIndex=(sentences,index)=>{
   return -1;
 };
 globalThis.__createNativeTimeline=async({script,policy})=>{
+  const previousRaster=globalThis.__WEBVIDEO_SKIP_LIGHT_RASTER__;globalThis.__WEBVIDEO_SKIP_LIGHT_RASTER__=!policy.renderDuringPlan;
+  try{
   await __reportNativePlan({phase:"initializing",checkpoint:"timeline-entry"});
   const w=__wgProbe,core=w.core,pc=core.gameplay.performController,clock=__pwClock.controller,embed=clock._embedder,nativeTimer=embed.setTimeout.bind(embed);
   embed.setTimeout=(fn,delay)=>delay===undefined?(queueMicrotask(fn),()=>{}):nativeTimer(fn,delay);
@@ -157,7 +159,7 @@ globalThis.__createNativeTimeline=async({script,policy})=>{
   // it settles every active non-hold perform before forwarding. Record that boundary explicitly.
   const settleNonHold=pc.settleNonHoldPerforms;
   pc.settleNonHoldPerforms=function(goNextWhenOver=true,...rest){
-    if(goNextWhenOver===false&&origin!==null&&!done)controlEvents.push({atMs:nowMs(),kind:'settle-nonhold',line:lastLine});
+    if(goNextWhenOver===false&&origin!==null&&!done)controlEvents.push({atMs:nowMs(),kind:'settle-nonhold',line:lastLine,...rest[0]===true&&{keepEntries:true}});
     return settleNonHold.call(this,goNextWhenOver,...rest);
   };
 
@@ -254,4 +256,5 @@ globalThis.__createNativeTimeline=async({script,policy})=>{
   yieldChannel.port2.close();
   if(!done)throw new Error('播放时序规划超时，场景可能含等待交互的指令');
   return {...(policy.captureDialogue?{dialogueSchemaVersion:1}:{}),events,elastic,controlEvents,performWindows,stageExitWindows,domWorkload,blockedPrematureAutoNext,visualNotendWaitFloors,durationMs:origin===null?0:finishedAt-origin,options:w.store.getState().userData.optionData};
+  }finally{globalThis.__WEBVIDEO_SKIP_LIGHT_RASTER__=previousRaster;}
 };

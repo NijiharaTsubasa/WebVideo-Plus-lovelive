@@ -34,6 +34,8 @@
   const items=model.statements.map(row=>{const raw=rawByLine.get(row.startLine-1),a=row.args,pos=positions.find(p=>a[p]===true)||'center';if(row.command==='say'){if(own(a,'speaker'))speaker=String(a.speaker??'');if(raw?.commandRaw===''||a.clear===true)speaker='';}const gone=row.command==='changeFigure'&&(!row.content||row.content==='none'||a.clear===true),existing=str(a.id),match=row.command==='changeFigure'&&!gone?matchPath(row.content):null;return {row,pos,gone,existing,hasExisting:own(a,'id')&&a.id!==false&&a.id!=='',actor:match?.id||knownIds.get(fold(existing))||null,ambiguous:match?.ambiguous,speaker:row.command==='say'?speaker:'',sayActor:row.command==='say'?table.get(fold(speaker)):null};});
   const stage=new Map(),renamed=new Map();let order=0;const liveAt=pos=>[...stage.values()].filter(v=>v.pos===pos).sort((a,b)=>a.order-b.order),lookup=id=>stage.get(renamed.get(id)||id);
   const expectedId=item=>inside(item.row)&&item.actor&&(!item.hasExisting||options.overwrite)?item.actor:item.existing||'fig-'+item.pos;
+  // Use the same chronological rename/slot resolution for native arguments and
+  // schema-owned JSON references. Never infer an actor from arbitrary strings.
   function resolveTarget(target,index){
    if(typeof target!=='string'||!target)return [];
    const slot=target.startsWith('fig-')&&positions.includes(target.slice(4))?target.slice(4):null;let targets=[];
@@ -85,9 +87,9 @@
     if(!options.ignorePresence){if(!candidates.length){warn(row,'角色不在场，对话保持原样。');continue;}if(candidates.length>1){warn(row,'有多套在场立绘匹配该角色，请指定对话关联的立绘。');continue;}const present=candidates[0];if(!present.custom){warn(row,'在场立绘路径未能匹配角色 ID，对话保持原样。');continue;}id=present.id;}
     const args={figureId:id,id:true};for(const p of positions)args[p]=false;write(row,[args]);stats.dialogues++;continue;
    }
-   if(!inside(row)||!str(a.target))continue;
-   const target=str(a.target),targets=resolveTarget(target,index);
-   if(targets.length&&(targets.length>1||targets[0]!==target)){write(row,targets.map(id=>({target:id})));stats.effects++;}
+   if(!inside(row))continue;
+   const content=root.WebGALProjectEngine?.rewriteFigureReferences?.(row,id=>resolveTarget(id,index),message=>warn(row,message))??null,target=str(a.target),targets=target?resolveTarget(target,index):[],targetChanged=targets.length&&(targets.length>1||targets[0]!==target);
+   if(content!==null||targetChanged){write(row,(targetChanged?targets:[null]).map(id=>({...content!==null?{__content:content}:{},...id!==null?{target:id}:{}})));stats.effects++;}
   }
   patches.sort((a,b)=>a.startOffset-b.startOffset);for(let n=1;n<patches.length;n++)if(patches[n].startOffset<patches[n-1].endOffset)throw Error('语句改写发生重叠，未修改剧本。');
   let after=model.source;for(const patch of [...patches].reverse())after=after.slice(0,patch.startOffset)+patch.after+after.slice(patch.endOffset);native.parse(after);

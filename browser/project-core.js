@@ -20,8 +20,9 @@
 
  // Source spans follow WebGAL's literal " -" delimiter, not shell quoting.
  function sourceWrite(row,changes,native){
-  const raw=String(row.source||'').replace(/[\r\n]+$/,''),end=raw.search(/(?<!\\);/),limit=end<0?raw.length:end,tokens=[];
-  for(let at=raw.indexOf(' -');at>=0&&at<limit;at=raw.indexOf(' -',at+2))tokens.push({start:at});
+  const raw=String(row.source||'').replace(/[\r\n]+$/,''),payload=root.WebGALProjectEngine?.commandPayload?.(raw),bodyEnd=payload?.end>0?payload.end:0,
+   end=raw.slice(bodyEnd).search(/(?<!\\);/),limit=end<0?raw.length:bodyEnd+end,tokens=[];
+  for(let at=raw.indexOf(' -',bodyEnd);at>=0&&at<limit;at=raw.indexOf(' -',at+2))tokens.push({start:at});
   for(let i=0;i<tokens.length;i++){const token=tokens[i];token.end=tokens[i+1]?.start??limit;const body=raw.slice(token.start+2,token.end),equals=body.indexOf('=');token.key=(equals<0?body:body.slice(0,equals)).trim();while(token.end>token.start&&/\s/.test(raw[token.end-1]))token.end--;}
   const patches=[],updates=changes.args||{},removesArgument=value=>value===false||value===undefined||value===null||value==='';let addition='';
   for(const [key,value]of Object.entries(updates)){
@@ -36,7 +37,7 @@
   if(Object.prototype.hasOwnProperty.call(changes,'content')){
    const colon=raw.indexOf(':'),start=colon>=0&&colon<limit?colon+1:raw.match(/^\uFEFF?[ \t]*/)[0].length;
    let stop=tokens[0]?.start??limit;while(stop>start&&/\s/.test(raw[stop-1]))stop--;
-   patches.push({start,end:stop,text:escapeText(changes.content)});
+   patches.push({start:bodyEnd?payload.start:start,end:bodyEnd||stop,text:escapeText(changes.content)});
   }
   if(addition){let at=limit;while(at>0&&/\s/.test(raw[at-1]))at--;patches.push({start:at,end:at,text:addition+(end<0?';':'')});}
   patches.sort((a,b)=>a.start-b.start||a.end-b.end);for(let i=1;i<patches.length;i++)if(patches[i].start<patches[i-1].end)throw Error('语句修改范围重叠');

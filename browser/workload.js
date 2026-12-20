@@ -237,7 +237,7 @@ globalThis.__buildNativeWorkload=({script,parsed,media,animations,timing,root,pr
  }
  if(timing?.controlEvents)for(const c of timing.controlEvents){
   const command=c.kind==='settle-nonhold'?'__settleNonHold':c.kind==='next'?'__nativeNext':null;
-  if(command)events.push({atMs:Math.round(c.atMs),line:0,command,script:'',loads:false});
+  if(command)events.push({atMs:Math.round(c.atMs),line:0,command,script:'',loads:false,...c.keepEntries&&{keepEntries:true}});
  }
  const controlOrder=e=>e.command==='__singleLineEnd'?-4:e.command==='__settleNonHold'?-3:e.command==='__nativeNext'?-2:e.command==='__finishVideo'?-1:0;
  events.sort((a,b)=>a.atMs-b.atMs||controlOrder(a)-controlOrder(b));
